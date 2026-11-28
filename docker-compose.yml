@@ -1,55 +1,39 @@
-# Local full-stack development: docker compose up --build
-# Web http://localhost:3000, API http://localhost:4000, Postgres localhost:5432.
-# Development defaults only; use docker-compose.staging.yml / real secrets elsewhere.
+# Local development services. Not used in production.
+# Host port 5452 avoids clashing with other local Postgres instances.
+name: qyou
+
 services:
   postgres:
-    image: postgres:16-alpine
+    image: postgres:17-alpine
     restart: unless-stopped
     environment:
       POSTGRES_USER: qyou
-      POSTGRES_PASSWORD: qyou
+      POSTGRES_PASSWORD: qyou_dev_password
       POSTGRES_DB: qyou
     ports:
-      - "5432:5432"
+      - '127.0.0.1:${QYOU_DB_PORT:-5452}:5432'
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      - qyou_pgdata:/var/lib/postgresql/data
+      - ./docker/postgres-init:/docker-entrypoint-initdb.d:ro
+      - ./docker/dev-db-roles.sql:/docker-entrypoint-initdb.d/02-roles.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U qyou -d qyou"]
-      interval: 5s
+      test: ['CMD-SHELL', 'pg_isready -U qyou -d qyou']
+      interval: 3s
       timeout: 3s
-      retries: 10
+      retries: 20
 
-  api:
-    build:
-      context: .
-      dockerfile: apps/api/Dockerfile
+  # Local email sink for password-reset and other transactional mail. Never used in production.
+  mailpit:
+    image: axllent/mailpit:latest
     restart: unless-stopped
-    depends_on:
-      postgres:
-        condition: service_healthy
-    environment:
-      PORT: 4000
-      NODE_ENV: development
-      DATABASE_URL: postgresql://qyou:qyou@postgres:5432/qyou?schema=public
-      JWT_SECRET: ${JWT_SECRET:-local-dev-jwt-secret-change-me-32-chars-min}
-      JWT_EXPIRES_IN: 1h
-      BCRYPT_SALT_ROUNDS: 12
-      STELLAR_NETWORK: TESTNET
     ports:
-      - "4000:4000"
-
-  web:
-    build:
-      context: .
-      dockerfile: apps/web/Dockerfile
-      args:
-        NEXT_PUBLIC_API_URL: http://localhost:4000
-        NEXT_PUBLIC_STELLAR_NETWORK: TESTNET
-    restart: unless-stopped
-    depends_on:
-      - api
-    ports:
-      - "3000:3000"
+      - '127.0.0.1:${QYOU_SMTP_PORT:-1052}:1025'
+      - '127.0.0.1:${QYOU_MAILPIT_UI_PORT:-8052}:8025'
+    healthcheck:
+      test: ['CMD', '/mailpit', 'readyz']
+      interval: 3s
+      timeout: 3s
+      retries: 20
 
 volumes:
-  pgdata:
+  qyou_pgdata:

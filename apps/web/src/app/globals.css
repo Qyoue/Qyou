@@ -1,100 +1,44 @@
-/* Theme tokens - light default, dark via prefers-color-scheme */
-:root {
-  --color-bg: #f5f5f7;
+@import 'tailwindcss';
+
+/*
+ * Qyou design tokens. Warm coral accent on restrained warm neutrals.
+ * Contrast (on white): brand-600 4.7:1 (buttons, white text), brand-700 5.9:1 (coral text).
+ * brand-500 is decorative only (3.4:1) — never use it for text.
+ */
+@theme {
+  --color-brand-50: #fff1ee;
+  --color-brand-100: #ffe0d9;
+  --color-brand-500: #ef5b43;
+  --color-brand-600: #d13f29;
+  --color-brand-700: #b8341f;
+
+  --color-ink: #1f1d1b;
+  --color-ink-muted: #6b6560;
   --color-surface: #ffffff;
-  --color-text: #1a1a1a;
-  --color-muted: #555;
-  --color-border: #d0d0d5;
-  --color-danger: #b3261e;
-  --color-danger-contrast: #d33b3b;
-  --color-primary: #1a1a1a;
-  --color-primary-text: #ffffff;
-  --color-focus: #2563eb;
-  --shadow-surface: 0 2px 12px rgba(0, 0, 0, 0.08);
-  color-scheme: light dark;
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --color-canvas: #fffbf8;
+  --color-line: #ece6e1;
+
+  --color-success: #1a7f4b;
+  --color-warning: #9a6700;
+  --color-danger: #c4271c;
+
+  --radius-card: 1rem;
+  --shadow-card: 0 1px 2px rgb(31 29 27 / 0.06), 0 4px 16px rgb(31 29 27 / 0.06);
+
+  --font-sans:
+    ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --color-bg: #111315;
-    --color-surface: #1c1f24;
-    --color-text: #f3f4f6;
-    --color-muted: #c3cad5;
-    --color-border: #3a404a;
-    --color-danger: #ffb4ab;
-    --color-danger-contrast: #ffb4ab;
-    --color-primary: #f3f4f6;
-    --color-primary-text: #111315;
-    --color-focus: #93c5fd;
-    --shadow-surface: 0 2px 12px rgba(0, 0, 0, 0.4);
+@layer base {
+  html {
+    background: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-brand-700);
+    outline-offset: 2px;
   }
 }
-
-body {
-  margin: 0;
-  background: var(--color-bg);
-  color: var(--color-text);
-}
-
-.auth-page {
-  min-height: 100vh;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 2rem;
-}
-
-.auth-form {
-  width: 100%;
-  max-width: 360px;
-  background: var(--color-surface);
-  border-radius: 12px;
-  box-shadow: var(--shadow-surface);
-  padding: 2rem;
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-}
-
-.auth-form h1 { margin: 0; font-size: 1.5rem; }
-
-.field { display: flex; flex-direction: column; gap: 0.25rem; }
-.field label { font-size: 0.875rem; font-weight: 600; }
-.field input {
-  padding: 0.5rem 0.75rem;
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
-  font-size: 1rem;
-  background: var(--color-surface);
-  color: var(--color-text);
-}
-.field input[aria-invalid='true'] { border-color: var(--color-danger-contrast); }
-
-.field-error, .form-error { color: var(--color-danger-contrast); font-size: 0.8125rem; margin: 0; }
-
-.auth-form button[type='submit'] {
-  padding: 0.625rem 1rem;
-  border: none;
-  border-radius: 8px;
-  background: var(--color-primary);
-  color: var(--color-primary-text);
-  font-size: 1rem;
-  cursor: pointer;
-}
-.auth-form button[type='submit']:disabled { opacity: 0.7; cursor: not-allowed; }
-.auth-form-footer { font-size: 0.875rem; text-align: center; }
-
-.spinner {
-  display: inline-block;
-  width: 1rem;
-  height: 1rem;
-  border: 2px solid rgba(255, 255, 255, 0.4);
-  border-top-color: currentColor;
-  border-radius: 50%;
-  animation: spin 0.6s linear infinite;
-}
-
-@keyframes spin { to { transform: rotate(360deg); } }
-
-:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }

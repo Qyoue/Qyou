@@ -1,11 +1,13 @@
-// #836: email verification page stub — wired into routing, pending API verification endpoint
+import type { Metadata } from 'next';
+import { AuthShell } from '@/components/auth/auth-shell';
+import { VerifyEmailPanel } from '@/components/auth/verify-email-panel';
+
+export const metadata: Metadata = { title: 'Verify your email', robots: { index: false } };
+
 export default function VerifyEmailPage() {
   return (
-    <main className="auth-page">
-      <div className="auth-form">
-        <h1>Verify your email</h1>
-        <p>Email verification is not yet available.</p>
-      </div>
-    </main>
+    <AuthShell title="Verify your email" subtitle="Confirming that this address is yours.">
+      <VerifyEmailPanel />
+    </AuthShell>
   );
 }

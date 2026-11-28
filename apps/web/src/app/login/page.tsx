@@ -1,84 +1,42 @@
-'use client';
-
-import { useState, type FormEvent } from 'react';
+import type { Metadata } from 'next';
 import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
-import { loginSchema } from '@qyou/shared';
-import { AuthForm } from '../../components/AuthForm';
-import { AuthStatus } from '../../components/AuthStatus';
-import { TextField } from '../../components/TextField';
-import { useAuth } from '../../lib/auth-context';
-import { getSafeNextPath } from '../../lib/safe-next';
+import { redirect } from 'next/navigation';
+import { AuthShell } from '@/components/auth/auth-shell';
+import { LoginForm } from '@/components/auth/login-form';
+import { safeNextPath } from '@/lib/safe-redirect';
+import { getSession } from '@/lib/session';
 
-export default function LoginPage() {
-  const { user, login, logout, isLoading } = useAuth();
-  const router = useRouter();
-  const searchParams = useSearchParams();
-  const nextPath = getSafeNextPath(searchParams.get('next'));
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-  const [formError, setFormError] = useState<string | null>(null);
+export const metadata: Metadata = { title: 'Log in' };
 
-  if (user) {
-    return <AuthStatus email={user.email} onLogout={logout} />;
-  }
-
-  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setFormError(null);
-
-    const result = loginSchema.safeParse({ email, password });
-    if (!result.success) {
-      const errors: Record<string, string> = {};
-      for (const issue of result.error.issues) {
-        errors[String(issue.path[0])] = issue.message;
-      }
-      setFieldErrors(errors);
-      return;
-    }
-
-    setFieldErrors({});
-
-    try {
-      await login(result.data.email, result.data.password);
-      router.replace(nextPath);
-    } catch (error) {
-      setFormError(error instanceof Error ? error.message : 'Unable to log in.');
-    }
-  };
+export default async function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ next?: string | string[]; reset?: string }>;
+}) {
+  const params = await searchParams;
+  const next = safeNextPath(params.next);
+  if ((await getSession()).state === 'authenticated') redirect(next);
 
   return (
-    <AuthForm
-      title="Log in"
-      submitLabel="Log in"
-      onSubmit={handleSubmit}
-      loading={isLoading}
-      error={formError}
+    <AuthShell
+      title="Welcome back"
+      subtitle="Log in to manage your bookings."
       footer={
-        <p>
-          Don&apos;t have an account? <Link href={`/register?next=${encodeURIComponent(nextPath)}`}>Create one</Link>
-        </p>
+        <>
+          New to Qyou?{' '}
+          <Link
+            href="/register"
+            className="font-semibold text-brand-700 underline underline-offset-2"
+          >
+            Create an account
+          </Link>
+        </>
       }
     >
-      <TextField
-        label="Email"
-        name="email"
-        type="email"
-        autoComplete="email"
-        value={email}
-        onChange={setEmail}
-        error={fieldErrors.email}
+      <LoginForm
+        next={next}
+        {...(params.reset ? { notice: 'Password updated. Log in with your new password.' } : {})}
       />
-      <TextField
-        label="Password"
-        name="password"
-        type="password"
-        autoComplete="current-password"
-        value={password}
-        onChange={setPassword}
-        error={fieldErrors.password}
-      />
-    </AuthForm>
+    </AuthShell>
   );
 }
