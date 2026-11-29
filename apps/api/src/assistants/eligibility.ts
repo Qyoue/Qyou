@@ -13,7 +13,6 @@ export interface EligibilityInput {
   profile: null | {
     status: ApplicationStatus;
     identityOutcome: IdentityOutcome;
-    phoneVerified: boolean;
     activeAreaCount: number;
     effectiveOfferCount: number;
   };
@@ -26,7 +25,6 @@ export interface EligibilityReason {
     | 'EMAIL_UNVERIFIED'
     | 'NO_APPLICATION'
     | 'NOT_APPROVED'
-    | 'PHONE_UNVERIFIED'
     | 'IDENTITY_NOT_PASSED'
     | 'NO_SERVICE_AREA'
     | 'NO_OFFERED_TASKS';
@@ -64,7 +62,6 @@ export function decideEligibility(input: EligibilityInput): Eligibility {
         'NOT_APPROVED',
         `Your application is ${profile.status.toLowerCase().replace('_', ' ')}, not approved`,
       );
-    if (!profile.phoneVerified) fail('PHONE_UNVERIFIED', 'Verify your mobile number');
     if (profile.identityOutcome !== 'PASSED')
       fail('IDENTITY_NOT_PASSED', 'Your identity review has not passed');
     if (profile.activeAreaCount === 0)

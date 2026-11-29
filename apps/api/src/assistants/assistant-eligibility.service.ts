@@ -54,7 +54,6 @@ export class AssistantEligibilityService {
             id: true,
             status: true,
             identityOutcome: true,
-            privateDetails: { select: { phoneVerifiedAt: true } },
           },
         },
       },
@@ -87,7 +86,6 @@ export class AssistantEligibilityService {
         ? {
             status: profile.status,
             identityOutcome: profile.identityOutcome,
-            phoneVerified: profile.privateDetails?.phoneVerifiedAt != null,
             activeAreaCount: counts.areas,
             effectiveOfferCount: counts.offers,
           }

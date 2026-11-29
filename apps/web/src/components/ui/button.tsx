@@ -4,15 +4,20 @@ type Variant = 'primary' | 'secondary' | 'ghost';
 
 const base =
   'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl font-semibold transition-colors ' +
-  'disabled:cursor-not-allowed disabled:opacity-60';
+  'disabled:cursor-not-allowed disabled:border-transparent disabled:bg-disabled disabled:text-disabled-ink ' +
+  'disabled:hover:bg-disabled aria-busy:bg-brand-700 aria-busy:text-white';
 
 const variants: Record<Variant, string> = {
   primary: 'bg-brand-600 text-white hover:bg-brand-700',
-  secondary: 'border border-ink/25 bg-surface text-ink hover:border-ink hover:bg-canvas',
+  secondary: 'border border-control bg-surface text-ink hover:border-ink hover:bg-canvas',
   ghost: 'text-ink hover:bg-ink/5',
 };
 
-const sizes = { md: 'h-12 px-6 text-base', sm: 'h-10 px-4 text-sm' } as const;
+const sizes = {
+  lg: 'min-h-14 px-8 text-lg',
+  md: 'h-12 px-6 text-base',
+  sm: 'h-11 px-4 text-sm',
+} as const;
 
 /** Class names for anything that should look like a button (e.g. a Next `<Link>`). */
 export function buttonClasses(

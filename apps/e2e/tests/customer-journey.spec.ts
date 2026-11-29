@@ -83,7 +83,11 @@ test.describe('customer journey: discover → request → quotes → select', ()
       .first()
       .click();
     await expect(page.getByRole('heading', { name: 'Post a request' })).toBeVisible();
-    await expect(page.locator('#task')).toHaveValue(catalog.hold.id);
+    // Prefilled from the profile link: the task is already chosen, the city carries over.
+    await expect(page.getByRole('radio', { name: new RegExp(catalog.hold.name) })).toBeChecked();
+    await page.getByRole('button', { name: 'Continue' }).click();
+    await expect(page.getByLabel('City')).toHaveValue(catalog.cityA.id);
+    await page.getByRole('button', { name: 'Continue' }).click();
 
     // The form refuses contact details and stores nothing.
     await page.getByLabel('Describe the job').fill('Call me on 08031234567 when you are there.');
@@ -128,18 +132,19 @@ test.describe('customer journey: discover → request → quotes → select', ()
 
     // ── the customer compares quotes (cheapest first) and accepts one ───────────────────────────
     await page.goto(`/requests/${requestId}`);
-    const quotes = page.locator('section[aria-labelledby="quotes-heading"] li');
+    const quotes = page.locator('section[aria-labelledby="quotes-heading"] article');
     await expect(quotes).toHaveCount(2);
     await expect(quotes.nth(0)).toContainText('6,000');
     await expect(quotes.nth(0)).toContainText('Bola Adeyemi');
     await expect(quotes.nth(1)).toContainText('7,500.50');
+    // The card carries what a customer compares, from the public profile.
+    await expect(quotes.nth(0)).toContainText(catalog.cityA.name);
+    await expect(quotes.nth(0)).toContainText('Identity: Manual review by Qyou');
 
-    await quotes
-      .nth(0)
-      .getByRole('button', { name: /Accept this quote/ })
-      .click();
-    await expect(quotes.nth(0)).toContainText('Nothing is charged');
-    await quotes.nth(0).getByRole('button', { name: 'Yes, accept' }).click();
+    await quotes.nth(0).getByRole('button', { name: 'Choose Bola Adeyemi' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Choose Bola Adeyemi?' });
+    await expect(dialog).toContainText('not making a payment or confirming a booking');
+    await dialog.getByRole('button', { name: 'Yes, select this assistant' }).click();
 
     await expect(page.getByRole('heading', { name: 'Accepted quote' })).toBeVisible();
     await expect(page.getByText('Not selected').first()).toBeVisible();

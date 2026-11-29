@@ -51,7 +51,7 @@ export function QuoteForm({ requestId }: { requestId: string }) {
           onChange={(e) => setAmount(e.target.value)}
           aria-invalid={shown ? true : undefined}
           aria-describedby="amount-hint"
-          className={`h-12 w-full rounded-xl border bg-surface px-4 text-base ${shown ? 'border-danger' : 'border-ink/25'}`}
+          className={`h-12 w-full rounded-xl border bg-surface px-4 text-base ${shown ? 'border-danger' : 'border-control'}`}
         />
         <p id="amount-hint" className="mt-1.5 text-sm text-ink-muted">
           {kobo !== null && !validateQuoteAmount(amount)
@@ -71,7 +71,7 @@ export function QuoteForm({ requestId }: { requestId: string }) {
           rows={4}
           onChange={(e) => setMessage(e.target.value)}
           aria-invalid={fieldErrors.message ? true : undefined}
-          className={`w-full rounded-xl border bg-surface p-3 text-base ${fieldErrors.message ? 'border-danger' : 'border-ink/25'}`}
+          className={`w-full rounded-xl border bg-surface p-3 text-base ${fieldErrors.message ? 'border-danger' : 'border-control'}`}
         />
         <p className="mt-1.5 text-sm text-ink-muted">
           Say when you can be there and anything the customer should know. No phone numbers, email

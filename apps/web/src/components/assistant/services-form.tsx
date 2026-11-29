@@ -7,6 +7,7 @@ import { Alert } from '../ui/alert';
 import { Button } from '../ui/button';
 import { EligibilityBadge } from '../catalog/eligibility-badge';
 import { useApiAction } from './use-api-action';
+import { useContinue } from './use-continue';
 
 const toggle = (list: string[], set: (v: string[]) => void, id: string) =>
   set(list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
@@ -20,11 +21,14 @@ export function ServicesForm({
   catalog,
   current,
   locked,
+  nextHref,
 }: {
   catalog: CatalogForForm;
   current: NonNullable<OwnDashboard['services']>;
   locked: boolean;
+  nextHref?: string | undefined;
 }) {
+  const next = useContinue(nextHref);
   const { run, pending, error, fieldErrors, notice } = useApiAction();
   const [cityIds, setCityIds] = useState<string[]>(current.cities.map((c) => c.id));
   const [taskIds, setTaskIds] = useState<string[]>(
@@ -33,12 +37,13 @@ export function ServicesForm({
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
-    await run(
+    const result = await run(
       'PUT',
       '/api/v1/assistants/me/services',
       { cityIds, taskIds },
       { success: 'Services saved.' },
     );
+    next.after(result);
   }
 
   return (
@@ -51,7 +56,7 @@ export function ServicesForm({
             return (
               <label
                 key={city.id}
-                className={`inline-flex cursor-pointer items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium ${checked ? 'border-brand-600 bg-brand-50 text-brand-700' : 'border-ink/25'}`}
+                className={`inline-flex cursor-pointer items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium ${checked ? 'border-brand-600 bg-brand-50 text-brand-700' : 'border-control'}`}
               >
                 <input
                   type="checkbox"
@@ -86,7 +91,7 @@ export function ServicesForm({
                 return (
                   <li key={task.id}>
                     <label
-                      className={`flex items-start gap-3 rounded-xl border p-3 text-sm ${blocked ? 'cursor-not-allowed border-line bg-canvas opacity-70' : 'cursor-pointer border-ink/20'} ${checked ? 'border-brand-600 bg-brand-50' : ''}`}
+                      className={`flex items-start gap-3 rounded-xl border p-3 text-sm ${blocked ? 'cursor-not-allowed border-line bg-canvas' : 'cursor-pointer border-control'} ${checked ? 'border-brand-600 bg-brand-50' : ''}`}
                     >
                       <input
                         type="checkbox"
@@ -120,7 +125,7 @@ export function ServicesForm({
       {error ? <Alert tone="error">{error}</Alert> : null}
       {notice ? <Alert tone="success">{notice}</Alert> : null}
       <Button type="submit" loading={pending} disabled={locked}>
-        {pending ? 'Saving…' : 'Save services'}
+        {pending ? 'Saving…' : next.label('Save services')}
       </Button>
     </form>
   );

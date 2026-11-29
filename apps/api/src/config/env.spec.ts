@@ -40,7 +40,6 @@ describe('parseEnv (auth/mail settings)', () => {
     SMTP_HOST: 'smtp.example.com',
     WEB_BASE_URL: 'https://qyou.example',
     CORS_ORIGINS: 'https://qyou.example',
-    PHONE_CODE_PEPPER: 'p'.repeat(40),
   };
 
   it('accepts a complete production configuration', () => {
@@ -67,41 +66,24 @@ describe('parseEnv (auth/mail settings)', () => {
   });
 });
 
-describe('parseEnv (phone verification)', () => {
+describe('parseEnv (no SMS: verification is email only, D-057)', () => {
   const prodEnv = {
     DATABASE_URL: 'postgresql://u:p@localhost:5432/db',
     NODE_ENV: 'production',
     SMTP_HOST: 'smtp.example.com',
     WEB_BASE_URL: 'https://qyou.example',
     CORS_ORIGINS: 'https://qyou.example',
-    PHONE_CODE_PEPPER: 'p'.repeat(40),
   };
 
-  it('defaults to the simulated transport outside production and "none" in production', () => {
-    expect(parseEnv({ DATABASE_URL: prodEnv.DATABASE_URL }).SMS_PROVIDER).toBe('dev');
-    expect(parseEnv({ DATABASE_URL: prodEnv.DATABASE_URL, NODE_ENV: 'test' }).SMS_PROVIDER).toBe(
-      'dev',
-    );
-    expect(parseEnv(prodEnv).SMS_PROVIDER).toBe('none');
+  it('starts in production with no SMS provider or phone-code secret', () => {
+    const env = parseEnv(prodEnv);
+    expect(env).not.toHaveProperty('SMS_PROVIDER');
+    expect(env).not.toHaveProperty('PHONE_CODE_PEPPER');
   });
 
-  it('forbids the simulated transport in production', () => {
-    expect(() => parseEnv({ ...prodEnv, SMS_PROVIDER: 'dev' })).toThrow(/SMS_PROVIDER/);
-    expect(parseEnv({ ...prodEnv, SMS_PROVIDER: 'none' }).SMS_PROVIDER).toBe('none');
-  });
-
-  it('requires a strong pepper in production, and supplies a non-secret default elsewhere', () => {
-    const { PHONE_CODE_PEPPER: _omit, ...withoutPepper } = prodEnv;
-    expect(() => parseEnv(withoutPepper)).toThrow(/PHONE_CODE_PEPPER/);
-    expect(() => parseEnv({ ...prodEnv, PHONE_CODE_PEPPER: 'short' })).toThrow(/PHONE_CODE_PEPPER/);
-    expect(
-      parseEnv({ DATABASE_URL: prodEnv.DATABASE_URL }).PHONE_CODE_PEPPER.length,
-    ).toBeGreaterThanOrEqual(32);
-  });
-
-  it('rejects unknown SMS providers', () => {
-    expect(() => parseEnv({ DATABASE_URL: prodEnv.DATABASE_URL, SMS_PROVIDER: 'twilio' })).toThrow(
-      /SMS_PROVIDER/,
-    );
+  it('ignores leftover SMS settings from an older deployment instead of failing to start', () => {
+    const env = parseEnv({ ...prodEnv, SMS_PROVIDER: 'dev', PHONE_CODE_PEPPER: 'short' });
+    expect(env).not.toHaveProperty('SMS_PROVIDER');
+    expect(env).not.toHaveProperty('PHONE_CODE_PEPPER');
   });
 });

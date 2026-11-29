@@ -74,17 +74,8 @@ export const availabilitySchema = z.strictObject({
 });
 
 /** PRIVATE details: returned only to the owner and reviewing administrators. */
-export const privateDetailsSchema = z
-  .strictObject({
-    legalName: nameField(2, 120, 'Legal name').optional(),
-    phone: z.string('Enter your mobile number').max(30).optional(),
-  })
-  .refine((v) => v.legalName !== undefined || v.phone !== undefined, {
-    message: 'Provide at least one field',
-  });
-
-export const phoneVerifySchema = z.strictObject({
-  code: z.string('Enter the 6-digit code').regex(/^\d{6}$/, 'Enter the 6-digit code'),
+export const privateDetailsSchema = z.strictObject({
+  legalName: nameField(2, 120, 'Legal name'),
 });
 
 // ── administration ───────────────────────────────────────────────────────────
@@ -162,7 +153,6 @@ export class UpdateProfileDto extends createZodDto(updateProfileSchema) {}
 export class ServicesDto extends createZodDto(servicesSchema) {}
 export class AvailabilityDto extends createZodDto(availabilitySchema) {}
 export class PrivateDetailsDto extends createZodDto(privateDetailsSchema) {}
-export class PhoneVerifyDto extends createZodDto(phoneVerifySchema) {}
 export class IdentityCheckDto extends createZodDto(identityCheckSchema) {}
 export class TransitionDto extends createZodDto(transitionSchema) {}
 export class AdminAssistantQuery extends createZodDto(adminAssistantQuerySchema) {}

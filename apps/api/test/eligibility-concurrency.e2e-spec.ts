@@ -13,7 +13,6 @@ import {
   recordIdentity,
   startApplication,
   submitted,
-  verifyPhone,
   type Applicant,
   type Catalog,
 } from './support/assistants.js';
@@ -180,16 +179,13 @@ describe('Eligibility concurrency protocol (e2e, real PostgreSQL)', () => {
       expect(await quotesOf(id)).toHaveLength(0);
     });
 
-    it('selection waits for a phone change that revokes phone verification', async () => {
+    it('selection waits for the assistant dropping the city they serve', async () => {
       const id = await openRequest(api, alice, catalog);
       const a = await sendQuote(api, ada, id).expect(201);
       const res = await raceAgainst(
         holdOpen(async (tx) => {
           await lockAssistantForChange(tx, ada.user.id);
-          await tx.assistantPrivateDetails.update({
-            where: { profileId: ada.profileId },
-            data: { phoneVerifiedAt: null },
-          });
+          await tx.assistantServiceArea.deleteMany({ where: { profileId: ada.profileId } });
         }),
         () => selectQuote(api, alice, id, a.body.quote.id),
       );
@@ -282,15 +278,19 @@ describe('Eligibility concurrency protocol (e2e, real PostgreSQL)', () => {
       ).toBe(1);
     });
 
-    it('the assistant changing their phone number', async () => {
-      const res = await raceAgainst(await decisionOnAda(), () =>
-        api.put('/assistants/me/private', { phone: '08031112223' }, as(ada.user)),
+    it('an applicant changing their private details', async () => {
+      const applicant = await startApplication(api, 'Ngozi Draft');
+      const id = await openRequest(api, alice, catalog);
+      const target = await targetOf(id);
+      const held = holdOpen((tx) => lockForEligibilityDecision(tx, applicant.user.id, target));
+      const res = await raceAgainst(held, () =>
+        api.put('/assistants/me/private', { legalName: 'Ngozi Changed' }, as(applicant.user)),
       );
       expect(res.status).toBe(200);
       const details = await ownerPrisma().assistantPrivateDetails.findUniqueOrThrow({
-        where: { profileId: ada.profileId },
+        where: { profileId: applicant.profileId },
       });
-      expect(details.phoneVerifiedAt).toBeNull();
+      expect(details.legalName).toBe('Ngozi Changed');
     });
 
     it('closing a city (catalog row)', async () => {
@@ -359,7 +359,6 @@ describe('Eligibility concurrency protocol (e2e, real PostgreSQL)', () => {
     it('submitting an application', async () => {
       const applicant = await startApplication(api, 'Hana Draft');
       await completeProfile(api, applicant, catalog);
-      await verifyPhone(ctx, api, applicant);
       const res = await raceAgainst(await decisionOn(applicant.user.id), () =>
         api.post('/assistants/me/submit', {}, as(applicant.user)),
       );

@@ -30,14 +30,14 @@ export function passwordResetEmail(input: {
     ].join('\n'),
     html: `<p>Hi ${escapeHtml(name)},</p>
 <p>We received a request to reset your Qyou password.</p>
-<p><a href="${escapeHtml(link)}" style="display:inline-block;background:#d13f29;color:#ffffff;padding:12px 24px;border-radius:999px;text-decoration:none;font-weight:600">Choose a new password</a></p>
+<p><a href="${escapeHtml(link)}" style="display:inline-block;background:#14513b;color:#ffffff;padding:12px 24px;border-radius:999px;text-decoration:none;font-weight:600">Choose a new password</a></p>
 <p>The link works once and expires in ${expiresInMinutes} minutes.</p>
 <p>If you didn't ask for this, you can ignore this email — your password stays the same.</p>`,
   };
 }
 
 function button(link: string, label: string): string {
-  return `<p><a href="${escapeHtml(link)}" style="display:inline-block;background:#d13f29;color:#ffffff;padding:12px 24px;border-radius:999px;text-decoration:none;font-weight:600">${escapeHtml(label)}</a></p>`;
+  return `<p><a href="${escapeHtml(link)}" style="display:inline-block;background:#14513b;color:#ffffff;padding:12px 24px;border-radius:999px;text-decoration:none;font-weight:600">${escapeHtml(label)}</a></p>`;
 }
 
 export function emailVerificationEmail(input: {

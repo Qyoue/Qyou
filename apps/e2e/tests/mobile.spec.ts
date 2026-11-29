@@ -70,10 +70,11 @@ test.describe('critical marketplace pages at phone width (375px)', () => {
       await expectFitsPhone(page, path);
     }
     // The primary action is reachable and works on a touch screen.
-    await page.getByRole('button', { name: /Accept this quote/ }).tap();
-    await expect(page.getByRole('button', { name: 'Yes, accept' })).toBeInViewport();
-    await expectFitsPhone(page, 'confirm step');
-    await page.getByRole('button', { name: 'Yes, accept' }).tap();
+    await page.getByRole('button', { name: /^Choose / }).tap();
+    const confirm = page.getByRole('button', { name: 'Yes, select this assistant' });
+    await expect(confirm).toBeInViewport();
+    await expectFitsPhone(page, 'confirm sheet');
+    await confirm.tap();
     await expect(page.getByRole('heading', { name: 'Accepted quote' })).toBeVisible();
     await expectFitsPhone(page, 'accepted request');
   });

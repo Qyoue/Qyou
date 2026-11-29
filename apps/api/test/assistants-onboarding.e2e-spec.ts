@@ -5,7 +5,6 @@ import {
   move,
   startApplication,
   submitted,
-  verifyPhone,
   type Catalog,
 } from './support/assistants.js';
 import { makeCategory, makeCity, makeTask } from './support/reference.js';
@@ -375,98 +374,62 @@ describe('Assistants: onboarding and profile (e2e, real PostgreSQL)', () => {
   });
 
   describe('private details', () => {
-    it('stores the legal name and a normalised Nigerian number, returns them only to the owner, and audits no values', async () => {
+    it('stores the legal name, returns it only to the owner, and audits no values', async () => {
       const a = await startApplication(api);
       const res = await api
-        .put(
-          '/assistants/me/private',
-          { legalName: '  Adaeze   Obi ', phone: '0803 123 4567' },
-          as(a.user),
-        )
+        .put('/assistants/me/private', { legalName: '  Adaeze   Obi ' }, as(a.user))
         .expect(200);
-      expect(res.body.private).toEqual({
-        legalName: 'Adaeze Obi',
-        phone: '+2348031234567',
-        phoneVerified: false,
-      });
+      expect(res.body.private).toEqual({ legalName: 'Adaeze Obi' });
       expect(res.body.profile).not.toHaveProperty('legalName');
       const audits = JSON.stringify(
         await ctx.prisma.auditLog.findMany({ where: { action: 'assistant.private.updated' } }),
       );
-      expect(audits).not.toMatch(/Adaeze|8031234567/);
+      expect(audits).not.toMatch(/Adaeze/);
       expect(audits).toContain('legalName');
     });
 
     it.each([
-      ['foreign number', '+14155550123'],
-      ['too short', '0803123'],
-      ['landline-style', '0123456789'],
-      ['letters', 'call me maybe'],
-      ['injection', "0803123456'; DROP TABLE users;--"],
-    ])('rejects a %s', async (_l, phone) => {
+      ['an empty body', {}],
+      ['a phone number on its own', { phone: '08031234567' }],
+      ['a phone number alongside the name', { legalName: 'Adaeze Obi', phone: '08031234567' }],
+      ['a smuggled verified flag', { legalName: 'Adaeze Obi', phoneVerified: true }],
+    ])('rejects %s: no phone field is accepted any more', async (_label, body) => {
       const a = await startApplication(api);
-      const res = await api.put('/assistants/me/private', { phone }, as(a.user)).expect(400);
-      expect(res.body.issues[0].path).toBe('phone');
-    });
-
-    it('rejects an empty body and unknown fields (e.g. smuggling a verified flag)', async () => {
-      const a = await startApplication(api);
-      await api.put('/assistants/me/private', {}, as(a.user)).expect(400);
-      await api
-        .put(
-          '/assistants/me/private',
-          { phone: '08031234567', phoneVerifiedAt: new Date().toISOString() },
-          as(a.user),
-        )
-        .expect(400);
-      await api
-        .put('/assistants/me/private', { phone: '08031234567', phoneVerified: true }, as(a.user))
-        .expect(400);
-    });
-
-    it('the database enforces the phone format and one verified owner per number', async () => {
-      const a = await startApplication(api);
-      const b = await startApplication(api);
-      await expect(
-        ownerPrisma().assistantPrivateDetails.update({
+      await api.put('/assistants/me/private', body, as(a.user)).expect(400);
+      expect(
+        await ownerPrisma().assistantPrivateDetails.findUniqueOrThrow({
           where: { profileId: a.profileId },
-          data: { phoneE164: '+14155550123' },
         }),
-      ).rejects.toThrow();
-      await ownerPrisma().assistantPrivateDetails.update({
-        where: { profileId: a.profileId },
-        data: { phoneE164: '+2348031112222', phoneVerifiedAt: new Date() },
-      });
-      await ownerPrisma().assistantPrivateDetails.update({
-        where: { profileId: b.profileId },
-        data: { phoneE164: '+2348031112222' },
-      }); // unverified duplicates are fine
-      await expect(
-        ownerPrisma().assistantPrivateDetails.update({
-          where: { profileId: b.profileId },
-          data: { phoneVerifiedAt: new Date() },
-        }),
-      ).rejects.toThrow();
+      ).toMatchObject({ legalName: null, phoneE164: null, phoneVerifiedAt: null });
+    });
+
+    it.each([
+      ['post', '/assistants/me/phone/code'],
+      ['post', '/assistants/me/phone/verify'],
+    ] as const)('no longer has an SMS endpoint: %s %s is 404', async (_method, path) => {
+      const a = await startApplication(api);
+      await api.post(path, { code: '123456' }, as(a.user)).expect(404);
+      expect(ctx.mail.sent.some((m) => /SMS/i.test(m.subject))).toBe(false);
     });
   });
 
   describe('onboarding checklist and submission', () => {
-    it('reports progress step by step', async () => {
+    it('reports progress step by step, with no phone step', async () => {
       const a = await startApplication(api);
       const done = (res: { body: { onboarding: { steps: { key: string; done: boolean }[] } } }) =>
         Object.fromEntries(res.body.onboarding.steps.map((s) => [s.key, s.done]));
       let dash = await api.get('/assistants/me', as(a.user));
-      expect(done(dash)).toMatchObject({
-        email: true,
-        profile: false,
-        services: false,
-        availability: false,
-        private: false,
-        phone: false,
-        submit: false,
-        identity: false,
-        approval: false,
-      });
+      expect(Object.keys(done(dash))).toEqual([
+        'email',
+        'profile',
+        'services',
+        'availability',
+        'private',
+        'submit',
+        'identity',
+        'approval',
+      ]);
+      expect(done(dash)).toMatchObject({ email: true, profile: false, private: false });
       await completeProfile(api, a, catalog);
       dash = await api.get('/assistants/me', as(a.user));
       expect(done(dash)).toMatchObject({
@@ -474,13 +437,11 @@ describe('Assistants: onboarding and profile (e2e, real PostgreSQL)', () => {
         services: true,
         availability: true,
         private: true,
-        phone: false,
         submit: false,
+        identity: false,
       });
       expect(dash.body.application).toMatchObject({ canSubmit: true, missing: [] });
-      await verifyPhone(ctx, api, a);
-      dash = await api.get('/assistants/me', as(a.user));
-      expect(done(dash).phone).toBe(true);
+      expect(JSON.stringify(dash.body)).not.toMatch(/phone|sms/i);
     });
 
     it('refuses to submit an incomplete profile and lists exactly what is missing', async () => {
@@ -493,7 +454,6 @@ describe('Assistants: onboarding and profile (e2e, real PostgreSQL)', () => {
         'tasks',
         'availability',
         'legalName',
-        'phone',
       ]);
       expect(
         (await ctx.prisma.assistantProfile.findUniqueOrThrow({ where: { id: a.profileId } }))
@@ -501,7 +461,7 @@ describe('Assistants: onboarding and profile (e2e, real PostgreSQL)', () => {
       ).toBe('DRAFT');
     });
 
-    it('submits a complete profile (phone verification is NOT required to submit, only to be approved)', async () => {
+    it('submits a complete profile without any phone number', async () => {
       const a = await startApplication(api);
       await completeProfile(api, a, catalog);
       const res = await api.post('/assistants/me/submit', {}, as(a.user)).expect(200);
@@ -608,7 +568,7 @@ describe('Assistants: onboarding and profile (e2e, real PostgreSQL)', () => {
     });
   });
 
-  it('keeps recording identity out of the applicant’s hands (they cannot set an outcome or phone-verified flag)', async () => {
+  it('keeps recording identity out of the applicant’s hands (they cannot set an outcome)', async () => {
     const a = await startApplication(api);
     await api
       .post(`/admin/assistants/${a.profileId}/identity-checks`, { result: 'PASSED' }, as(a.user))

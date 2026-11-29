@@ -72,7 +72,7 @@ export default async function RequestsPage({
               key={f}
               href={hrefFor(1, f === 'ALL' ? undefined : f)}
               aria-current={active ? 'page' : undefined}
-              className={`rounded-full border px-4 py-1.5 text-sm font-medium ${active ? 'border-brand-600 bg-brand-50 text-brand-700' : 'border-ink/25 hover:border-ink'}`}
+              className={`inline-flex min-h-11 items-center rounded-full border px-4 text-sm font-semibold ${active ? 'border-brand-600 bg-brand-50 text-brand-700' : 'border-control hover:border-ink'}`}
             >
               {f === 'ALL' ? 'All' : REQUEST_STATUS_COPY[f].label}
             </Link>

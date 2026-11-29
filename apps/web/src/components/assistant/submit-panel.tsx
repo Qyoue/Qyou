@@ -34,8 +34,7 @@ export function SubmitPanel({
         </div>
       ) : (
         <p className="text-sm text-ink-muted">
-          Everything required is filled in. You can submit now. Phone verification can finish while
-          you wait for review, but you cannot be approved without it.
+          Everything required is filled in. You can submit now.
         </p>
       )}
       {error ? <Alert tone="error">{error}</Alert> : null}

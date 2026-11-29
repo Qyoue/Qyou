@@ -6,7 +6,7 @@ import type { Category, City, Task } from '@/lib/catalog';
 import type { OwnDashboard } from '@/lib/assistants';
 import { IdentityCheckForm, TransitionForm } from './admin-actions';
 import { AssistantCard } from './assistant-card';
-import { Checklist } from './checklist';
+import { DraftRail, firstOpenPart, ReviewTimeline } from './application-progress';
 import { PrivateDetailsForm } from './private-details-form';
 import { ProfileForm } from './profile-form';
 import { ServicesForm, type CatalogForForm } from './services-form';
@@ -14,8 +14,9 @@ import { StatusBanner } from './status-banner';
 import { SubmitPanel } from './submit-panel';
 
 const refresh = vi.fn<() => void>();
+const push = vi.fn<(path: string) => void>();
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ refresh, replace: vi.fn<() => void>() }),
+  useRouter: () => ({ refresh, push, replace: vi.fn<() => void>() }),
 }));
 
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
@@ -33,6 +34,7 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   refresh.mockReset();
+  push.mockReset();
 });
 
 const city = (id: string, name: string): City => ({
@@ -192,86 +194,66 @@ describe('ProfileForm edit scopes', () => {
   });
 });
 
-describe('PrivateDetailsForm and phone verification', () => {
-  const base = { legalName: 'Adaeze Obi', phone: '+2348031234567', phoneVerified: false };
-
-  it('explains that the details are private, and offers verification only once a number is saved', () => {
-    render(
-      <PrivateDetailsForm
-        details={{ legalName: null, phone: null, phoneVerified: false }}
-        editScope="full"
-        canVerifyPhone
-      />,
+describe('PrivateDetailsForm', () => {
+  it('asks only for the private legal name: no phone number and no code (D-057)', () => {
+    const { container } = render(
+      <PrivateDetailsForm details={{ legalName: null }} editScope="full" />,
     );
     expect(screen.getByText(/never shown on your profile/i)).toBeTruthy();
-    expect(screen.getByText(/Save your mobile number first/)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /send me a code/i })).toBeNull();
+    expect(screen.getByLabelText('Legal name')).toBeTruthy();
+    expect(container.textContent).not.toMatch(/phone|mobile|sms|code/i);
+    expect(container.querySelectorAll('input')).toHaveLength(1);
   });
 
-  it('sends a code, labels the development transport honestly, and only enables Verify for six digits', async () => {
-    const fetchMock = mockFetch((url) =>
-      url.endsWith('/phone/code')
-        ? json(200, {
-            status: 'sent',
-            transport: 'simulated-dev',
-            expiresInSeconds: 600,
-            resendAfterSeconds: 60,
-          })
-        : json(200, { status: 'verified' }),
-    );
-    render(<PrivateDetailsForm details={base} editScope="full" canVerifyPhone />);
+  it('saves just the legal name', async () => {
+    const fetchMock = mockFetch(() => json(200, {}));
+    render(<PrivateDetailsForm details={{ legalName: null }} editScope="full" />);
     const user = userEvent.setup();
-    await user.click(screen.getByRole('button', { name: /send me a code/i }));
-    expect(await screen.findByText(/no SMS was sent/i)).toBeTruthy();
-    const verify = screen.getByRole('button', { name: /^verify$/i }) as HTMLButtonElement;
-    expect(verify.disabled).toBe(true);
-    await user.type(screen.getByLabelText('6-digit code'), '12ab34567');
-    expect((screen.getByLabelText('6-digit code') as HTMLInputElement).value).toBe('123456'); // non-digits stripped, capped at six
-    expect(verify.disabled).toBe(false);
-    await user.click(verify);
-    await waitFor(() => expect(lastBody(fetchMock)).toEqual({ code: '123456' }));
+    await user.type(screen.getByLabelText('Legal name'), 'Adaeze Obi');
+    await user.click(screen.getByRole('button', { name: 'Save details' }));
+    expect(await screen.findByText('Details saved.')).toBeTruthy();
+    expect(lastBody(fetchMock)).toEqual({ legalName: 'Adaeze Obi' });
   });
 
-  it('says plainly when no SMS provider is configured (503) instead of implying a message was sent', async () => {
-    mockFetch(() =>
-      json(503, {
-        message: 'Phone verification is not available yet. We will let you know when it is',
-      }),
+  it.each(['limited', 'none'] as const)(
+    'locks the legal name and its save button when editing is %s',
+    (editScope) => {
+      render(<PrivateDetailsForm details={{ legalName: 'Adaeze Obi' }} editScope={editScope} />);
+      expect((screen.getByLabelText('Legal name') as HTMLInputElement).disabled).toBe(true);
+      expect(
+        (screen.getByRole('button', { name: 'Save details' }) as HTMLButtonElement).disabled,
+      ).toBe(true);
+    },
+  );
+});
+
+describe('step-by-step saving', () => {
+  const details = { legalName: null };
+
+  it('says “Save and continue” and moves on only after the API saved', async () => {
+    mockFetch(() => json(200, {}));
+    render(
+      <PrivateDetailsForm details={details} editScope="full" nextHref="/assistant?step=submit" />,
     );
-    render(<PrivateDetailsForm details={base} editScope="full" canVerifyPhone />);
-    await userEvent.setup().click(screen.getByRole('button', { name: /send me a code/i }));
-    expect(await screen.findByText(/not available yet/i)).toBeTruthy();
-    expect(screen.queryByText(/we sent a 6-digit code/i)).toBeNull();
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText('Legal name'), 'Adaeze Obi');
+    await user.click(screen.getByRole('button', { name: 'Save and continue' }));
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/assistant?step=submit'));
   });
 
-  it('shows a wrong-code error on the code field, and a verified number as verified', async () => {
+  it('stays on the part when the API refuses', async () => {
     mockFetch(() =>
       json(400, {
         message: 'Validation failed',
-        issues: [{ path: 'code', message: 'That code is incorrect or has expired' }],
+        issues: [{ path: 'legalName', message: 'Enter your legal name' }],
       }),
     );
-    render(<PrivateDetailsForm details={base} editScope="full" canVerifyPhone />);
-    const user = userEvent.setup();
-    await user.type(screen.getByLabelText('6-digit code'), '000000');
-    await user.click(screen.getByRole('button', { name: /^verify$/i }));
-    expect(await screen.findByText('That code is incorrect or has expired')).toBeTruthy();
-    cleanup();
     render(
-      <PrivateDetailsForm
-        details={{ ...base, phoneVerified: true }}
-        editScope="limited"
-        canVerifyPhone
-      />,
+      <PrivateDetailsForm details={details} editScope="full" nextHref="/assistant?step=submit" />,
     );
-    expect(screen.getByText(/Number verified/)).toBeTruthy();
-    expect((screen.getByLabelText('Legal name') as HTMLInputElement).disabled).toBe(true); // locked after approval
-  });
-
-  it('does not offer verification to rejected or suspended applications', () => {
-    render(<PrivateDetailsForm details={base} editScope="none" canVerifyPhone={false} />);
-    expect(screen.getByText(/isn’t available for this application/)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /send me a code/i })).toBeNull();
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Save and continue' }));
+    expect(await screen.findByText('Enter your legal name')).toBeTruthy();
+    expect(push).not.toHaveBeenCalled();
   });
 });
 
@@ -442,25 +424,85 @@ describe('static presentation', () => {
     );
   });
 
-  it('checklist reports progress accessibly', () => {
+  const dashboard = (
+    done: string[],
+    over: Partial<NonNullable<OwnDashboard['application']>> = {},
+    identity = 'PENDING',
+  ): OwnDashboard => ({
+    application: {
+      status: 'DRAFT',
+      statusReason: null,
+      statusChangedAt: '2026-10-01T09:00:00.000Z',
+      submittedAt: null,
+      approvedAt: null,
+      editScope: 'full',
+      canSubmit: false,
+      missing: [],
+      ...over,
+    },
+    profile: null,
+    private: null,
+    services: null,
+    availability: null,
+    onboarding: {
+      canApply: true,
+      steps: ['email', 'profile', 'services', 'availability', 'private', 'identity'].map((key) => ({
+        key,
+        label: key,
+        done: done.includes(key),
+        required: true,
+        ...(key === 'identity' ? { detail: identity } : {}),
+      })),
+    },
+    eligibility: { eligibleForPaidJobs: false, reasons: [] },
+  });
+
+  it('opens the first unfinished part, then the final check', () => {
+    expect(firstOpenPart(dashboard([]))).toBe('profile');
+    expect(firstOpenPart(dashboard(['profile', 'availability']))).toBe('services');
+    expect(firstOpenPart(dashboard(['profile', 'services', 'availability', 'private']))).toBe(
+      'submit',
+    );
+  });
+
+  it('the drafting rail marks the current part in words, not colour alone', () => {
     const out = renderToStaticMarkup(
-      <Checklist
-        steps={[
-          { key: 'email', label: 'Verify email', done: true, required: true },
-          {
-            key: 'identity',
-            label: 'Identity review',
-            done: false,
-            required: true,
-            detail: 'PENDING',
-          },
-        ]}
+      <DraftRail dash={dashboard(['email', 'profile'])} current="services" emailVerified />,
+    );
+    expect(out).toContain('1 of 4 parts ready');
+    expect(out).toMatch(/aria-current="step"[^>]*>|href="\/assistant\?step=services"/);
+    expect(out).toContain(', ready');
+    expect(out).toContain(', not ready yet');
+    expect(out).toContain('Manual identity review');
+    expect(out).not.toMatch(/phone|mobile|sms/i);
+  });
+
+  it('the review timeline states only what is known: no estimate and no promised contact method', () => {
+    const out = renderToStaticMarkup(
+      <ReviewTimeline
+        dash={dashboard(['email'], {
+          status: 'UNDER_REVIEW',
+          submittedAt: '2026-10-01T09:00:00.000Z',
+        })}
+        emailVerified
       />,
     );
-    expect(out).toContain('1 of 2 steps complete');
-    expect(out).toContain('role="progressbar"');
-    expect(out).toContain('not done yet');
-    expect(out).toContain('pending');
+    expect(out).toContain('1 October 2026');
+    expect(out).toContain('Manual identity review');
+    expect(out).toMatch(/aria-current="step"/);
+    expect(out).toContain('not your documents');
+    expect(out).not.toMatch(/within|\bdays?\b|\bhours?\b|call you|we will email|phone|sms/i);
+  });
+
+  it('the review timeline reports a rejection without claiming identity passed', () => {
+    const out = renderToStaticMarkup(
+      <ReviewTimeline
+        dash={dashboard(['email'], { status: 'REJECTED' }, 'FAILED')}
+        emailVerified
+      />,
+    );
+    expect(out).toContain('Not passed.');
+    expect(out).toContain('Not approved.');
   });
 
   it('assistant card renders only public information', () => {

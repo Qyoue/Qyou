@@ -46,8 +46,8 @@ export default async function AdminAssistantDetailPage({
       </p>
       <div className="mt-4">
         <Alert tone="info">
-          You are viewing private details (legal name, phone, email). This view has been recorded in
-          the audit log.
+          You are viewing private details (legal name, email). This view has been recorded in the
+          audit log.
         </Alert>
       </div>
 
@@ -55,7 +55,6 @@ export default async function AdminAssistantDetailPage({
         <Section id="requirements" title="Approval requirements">
           <ul className="space-y-1 text-sm">
             <li>Email verified: {yes(d.requirements.emailVerified)}</li>
-            <li>Phone verified: {yes(d.requirements.phoneVerified)}</li>
             <li>Identity review passed: {yes(d.requirements.identityPassed)}</li>
             <li>Profile complete: {yes(d.requirements.profileComplete)}</li>
           </ul>
@@ -81,13 +80,6 @@ export default async function AdminAssistantDetailPage({
             <div>
               <dt className="text-ink-muted">Legal name</dt>
               <dd className="font-medium">{d.private.legalName ?? '—'}</dd>
-            </div>
-            <div>
-              <dt className="text-ink-muted">Mobile</dt>
-              <dd className="font-medium">
-                {d.private.phone ?? '—'}{' '}
-                {d.private.phone ? (d.private.phoneVerified ? '(verified)' : '(not verified)') : ''}
-              </dd>
             </div>
           </dl>
         </Section>

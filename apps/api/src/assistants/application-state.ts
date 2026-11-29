@@ -44,11 +44,6 @@ export function editScope(status: ApplicationStatus): EditScope {
   return 'none';
 }
 
-/** Phone verification is allowed except for terminal/suspended states. */
-export function canVerifyPhone(status: ApplicationStatus): boolean {
-  return status !== 'REJECTED' && status !== 'SUSPENDED';
-}
-
 /** The ASSISTANT role exists if and only if the application is approved. */
 export function roleForStatus(status: ApplicationStatus): 'ASSISTANT' | 'CUSTOMER' {
   return status === 'APPROVED' ? 'ASSISTANT' : 'CUSTOMER';
@@ -62,7 +57,6 @@ export interface ProfileSnapshot {
   offerCount: number;
   windowCount: number;
   legalName: string | null;
-  phone: string | null;
 }
 
 export const MIN_BIO_LENGTH = 50;
@@ -89,6 +83,5 @@ export function missingForSubmission(p: ProfileSnapshot): MissingItem[] {
     missing.push({ key: 'availability', message: 'Add at least one availability window' });
   if (!p.legalName || p.legalName.trim().length < 2)
     missing.push({ key: 'legalName', message: 'Enter your legal name (kept private)' });
-  if (!p.phone) missing.push({ key: 'phone', message: 'Enter your mobile number (kept private)' });
   return missing;
 }

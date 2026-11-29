@@ -25,7 +25,6 @@ const MIN_REASON = 10;
 
 export interface Requirements {
   emailVerified: boolean;
-  phoneVerified: boolean;
   identityPassed: boolean;
   profileComplete: boolean;
   missing: { key: string; message: string }[];
@@ -70,11 +69,9 @@ export class AssistantsAdminService {
       offerCount,
       windowCount,
       legalName: profile.privateDetails?.legalName ?? null,
-      phone: profile.privateDetails?.phoneE164 ?? null,
     });
     return {
       emailVerified: profile.user.emailVerifiedAt !== null,
-      phoneVerified: profile.privateDetails?.phoneVerifiedAt != null,
       identityPassed: profile.identityOutcome === 'PASSED',
       profileComplete: missing.length === 0,
       missing,
@@ -82,7 +79,7 @@ export class AssistantsAdminService {
   }
 
   // ── review queue ──────────────────────────────────────────────────────────
-  /** List view: deliberately no phone, legal name, email or evidence — those need an explicit, audited detail read. */
+  /** List view: deliberately no legal name, email or evidence — those need an explicit, audited detail read. */
   async list(query: AdminAssistantQuery) {
     const where: Prisma.AssistantProfileWhereInput = query.status ? { status: query.status } : {};
     const [rows, total] = await Promise.all([
@@ -97,7 +94,6 @@ export class AssistantsAdminService {
           submittedAt: true,
           statusChangedAt: true,
           user: { select: { name: true, emailVerifiedAt: true } },
-          privateDetails: { select: { phoneVerifiedAt: true } },
         },
         orderBy: [{ statusChangedAt: 'asc' }, { id: 'asc' }],
         ...skipTake(query.page, query.pageSize),
@@ -112,7 +108,6 @@ export class AssistantsAdminService {
       status: r.status,
       identityOutcome: r.identityOutcome,
       emailVerified: r.user.emailVerifiedAt !== null,
-      phoneVerified: r.privateDetails?.phoneVerifiedAt != null,
       submittedAt: r.submittedAt,
       statusChangedAt: r.statusChangedAt,
     }));
@@ -179,8 +174,6 @@ export class AssistantsAdminService {
       },
       private: {
         legalName: profile.privateDetails?.legalName ?? null,
-        phone: profile.privateDetails?.phoneE164 ?? null,
-        phoneVerified: profile.privateDetails?.phoneVerifiedAt != null,
       },
       services: {
         cities: profile.serviceAreas.map((a) => ({ slug: a.city.slug, name: a.city.name })),
@@ -311,7 +304,6 @@ export class AssistantsAdminService {
         const req = await this.requirements(tx, id);
         const blockers: string[] = [];
         if (!req.emailVerified) blockers.push('The applicant has not verified their email address');
-        if (!req.phoneVerified) blockers.push('The applicant has not verified their mobile number');
         if (!req.identityPassed) blockers.push('The identity review has not passed');
         for (const m of req.missing) blockers.push(m.message);
         if (profile.user.role !== 'CUSTOMER' && profile.user.role !== 'ASSISTANT')

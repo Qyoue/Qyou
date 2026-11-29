@@ -2,9 +2,10 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { UnavailableState } from '@/components/catalog/states';
-import { CancelRequestForm, SelectQuoteButton } from '@/components/requests/quote-actions';
+import { LimitationNotice, SELECTION_NOTICE } from '@/components/requests/limitation-notice';
+import { CancelRequestForm } from '@/components/requests/quote-actions';
+import { QuoteCard } from '@/components/requests/quote-card';
 import { RequestFacts, StatusPill } from '@/components/requests/request-summary';
-import { Alert } from '@/components/ui/alert';
 import { requireUser } from '@/lib/guard';
 import {
   formatNaira,
@@ -52,7 +53,7 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
   const canCancel = request.status !== 'CANCELLED';
 
   return (
-    <main className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
+    <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
       <p className="text-sm text-ink-muted">
         <Link href="/requests" className="underline underline-offset-2">
           My requests
@@ -60,7 +61,7 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
         / {request.task.name}
       </p>
       <div className="mt-3 flex flex-wrap items-center gap-3">
-        <h1 className="text-3xl font-bold tracking-tight">{request.task.name}</h1>
+        <h1 className="text-3xl font-bold">{request.task.name}</h1>
         <StatusPill status={request.status} />
       </div>
       <p className="mt-2 text-ink-muted">{copy.hint}</p>
@@ -71,120 +72,95 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
         </p>
       ) : null}
 
-      <section
-        className="mt-6 rounded-card border border-line bg-surface p-6 shadow-card"
-        aria-label="Request details"
-      >
-        <RequestFacts request={request} />
-      </section>
-
-      {accepted.map((q) => (
-        <section key={q.id} className="mt-6" aria-labelledby="accepted-heading">
-          <h2 id="accepted-heading" className="text-xl font-bold tracking-tight">
-            Accepted quote
-          </h2>
-          <div className="mt-3 rounded-card border border-success/40 bg-success/5 p-5">
-            <p className="text-2xl font-bold">{formatNaira(q.amountKobo)}</p>
-            <p className="mt-1 text-sm">
-              from <strong>{q.assistant.displayName}</strong>
-            </p>
-            {q.message ? <p className="mt-3 whitespace-pre-line text-sm">{q.message}</p> : null}
-            <p className="mt-3 text-sm text-ink-muted">
-              Nothing has been charged and no booking exists yet: payment, confirmation and in-app
-              messaging are not available. This is as far as a request can go for now.
-            </p>
-          </div>
-        </section>
-      ))}
-
-      {request.status === 'OPEN' || request.status === 'QUOTED' || pending.length > 0 ? (
-        <section className="mt-8" aria-labelledby="quotes-heading">
-          <h2 id="quotes-heading" className="text-xl font-bold tracking-tight">
-            Quotes
-          </h2>
-          {pending.length === 0 ? (
-            <p className="mt-3 rounded-card border border-dashed border-line bg-surface px-5 py-8 text-center text-sm text-ink-muted">
-              No quotes yet. Assistants who serve {request.city.name} and offer this task can see
-              your request and reply. Check back later; we don’t send notifications yet.
-            </p>
-          ) : (
-            <ul className="mt-3 space-y-4">
-              {pending.map((q) => (
-                <li
-                  key={q.id}
-                  className="rounded-card border border-line bg-surface p-5 shadow-card"
-                >
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div>
-                      <p className="text-2xl font-bold">{formatNaira(q.amountKobo)}</p>
-                      <p className="mt-1 text-sm">
-                        {q.assistant.slug ? (
-                          <Link
-                            href={`/assistants/${q.assistant.slug}`}
-                            className="font-semibold underline underline-offset-2"
-                          >
-                            {q.assistant.displayName}
-                          </Link>
-                        ) : (
-                          <strong>{q.assistant.displayName}</strong>
-                        )}
-                        <span className="text-ink-muted">
-                          {' '}
-                          · speaks {q.assistant.languages.map((l) => l.name).join(', ')}
-                        </span>
-                      </p>
-                    </div>
-                  </div>
-                  {q.message ? (
-                    <p className="mt-3 whitespace-pre-line text-sm">{q.message}</p>
-                  ) : null}
-                  <div className="mt-4">
-                    {q.selectable && request.acceptingQuotes ? (
-                      <SelectQuoteButton requestId={request.id} quote={q} />
-                    ) : (
-                      <Alert tone="info">
-                        {request.acceptingQuotes
-                          ? 'This assistant can’t take this job right now, so the quote can’t be accepted.'
-                          : 'This request is no longer accepting decisions.'}
-                      </Alert>
-                    )}
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      ) : null}
-
-      {history.length > 0 ? (
-        <section className="mt-8" aria-labelledby="history-heading">
-          <h2 id="history-heading" className="text-lg font-semibold">
-            Other quotes
-          </h2>
-          <ul className="mt-2 divide-y divide-line rounded-card border border-line bg-surface text-sm">
-            {history.map((q) => (
-              <li key={q.id} className="flex flex-wrap justify-between gap-2 px-4 py-3">
-                <span>
-                  {q.assistant.displayName} · {formatNaira(q.amountKobo)}
-                </span>
-                <span className="text-ink-muted">{QUOTE_STATUS_LABEL[q.status]}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
-
-      {canCancel ? (
-        <section
-          className="mt-10 rounded-card border border-line bg-surface p-6"
-          aria-label="Cancel request"
+      <div className="mt-6 grid gap-8 lg:grid-cols-[1fr_20rem] lg:items-start">
+        <aside
+          aria-label="Request details"
+          className="rounded-card bg-canvas p-5 lg:order-2 lg:row-span-2"
         >
-          <CancelRequestForm
-            requestId={request.id}
-            status={request.status === 'EXPIRED' ? 'OPEN' : request.status}
-          />
-        </section>
-      ) : null}
+          <RequestFacts request={request} stacked />
+          {canCancel ? (
+            <section className="mt-5 border-t border-line pt-5" aria-label="Cancel request">
+              <CancelRequestForm
+                requestId={request.id}
+                status={request.status === 'EXPIRED' ? 'OPEN' : request.status}
+              />
+            </section>
+          ) : null}
+        </aside>
+        <div className="min-w-0">
+          {accepted.map((q) => (
+            <section key={q.id} className="mt-6" aria-labelledby="accepted-heading">
+              <h2 id="accepted-heading" className="text-xl font-bold tracking-tight">
+                Accepted quote
+              </h2>
+              <div className="mt-3 rounded-card border border-success/40 bg-success/5 p-5">
+                <p className="text-2xl font-bold">{formatNaira(q.amountKobo)}</p>
+                <p className="mt-1 text-sm">
+                  from <strong>{q.assistant.displayName}</strong>
+                </p>
+                {q.message ? <p className="mt-3 whitespace-pre-line text-sm">{q.message}</p> : null}
+                <p className="mt-3 text-sm text-ink-muted">
+                  Nothing has been charged and no booking exists yet: payment, confirmation and
+                  in-app messaging are not available. This is as far as a request can go for now.
+                </p>
+              </div>
+            </section>
+          ))}
+
+          {request.status === 'OPEN' || request.status === 'QUOTED' || pending.length > 0 ? (
+            <section className="mt-8" aria-labelledby="quotes-heading">
+              <h2 id="quotes-heading" className="text-xl font-bold tracking-tight">
+                Quotes
+              </h2>
+              {pending.some((q) => q.selectable) && request.acceptingQuotes ? (
+                <div className="mt-3">
+                  <LimitationNotice>{SELECTION_NOTICE}</LimitationNotice>
+                </div>
+              ) : null}
+              {pending.length === 0 ? (
+                <div className="mt-3 rounded-card bg-canvas px-5 py-8 text-center">
+                  <p className="font-display text-xl font-bold">No quotes yet</p>
+                  <p className="mx-auto mt-2 max-w-md text-ink-muted">
+                    Assistants who serve {request.city.name} and offer this task can see your
+                    request and reply. Check back later; we don’t send notifications yet.
+                  </p>
+                </div>
+              ) : (
+                <ul className="mt-3 space-y-4">
+                  {pending.map((q) => (
+                    <li key={q.id}>
+                      <QuoteCard
+                        quote={q}
+                        requestId={request.id}
+                        taskName={request.task.name}
+                        acceptingQuotes={request.acceptingQuotes}
+                      />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          ) : null}
+
+          {history.length > 0 ? (
+            <section className="mt-8" aria-labelledby="history-heading">
+              <h2 id="history-heading" className="text-lg font-semibold">
+                Other quotes
+              </h2>
+              <ul className="mt-2 divide-y divide-line rounded-card border border-line bg-surface text-sm">
+                {history.map((q) => (
+                  <li key={q.id} className="flex flex-wrap justify-between gap-2 px-4 py-3">
+                    <span>
+                      {q.assistant.displayName} · {formatNaira(q.amountKobo)}
+                    </span>
+                    <span className="text-ink-muted">{QUOTE_STATUS_LABEL[q.status]}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+        </div>
+      </div>
     </main>
   );
 }

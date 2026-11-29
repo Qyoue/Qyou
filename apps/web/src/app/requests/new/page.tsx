@@ -67,8 +67,8 @@ export default async function NewRequestPage({
   const city = catalog.cities.find((c) => c.slug === slug('city'));
 
   return (
-    <main className="mx-auto max-w-2xl px-4 py-10 sm:px-6">
-      <h1 className="text-3xl font-bold tracking-tight">Post a request</h1>
+    <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
+      <h1 className="text-3xl font-bold">Post a request</h1>
       <p className="mt-2 text-ink-muted">
         Describe the job. Approved assistants who serve your area and offer this task can send you a
         quote, and you choose one.{' '}
@@ -92,12 +92,16 @@ export default async function NewRequestPage({
             Requests open once the list of tasks has been set up.
           </EmptyState>
         ) : (
-          <div className="rounded-card border border-line bg-surface p-6 shadow-card">
+          <div>
             <NewRequestForm
               catalog={catalog}
               venue={venue}
               today={todayInLagos()}
-              initial={{ taskId: wantedTask?.id, cityId: city?.id }}
+              initial={{
+                taskId: wantedTask?.id,
+                cityId: city?.id,
+                category: category?.category.slug,
+              }}
             />
           </div>
         )}

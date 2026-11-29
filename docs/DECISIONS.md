@@ -254,7 +254,7 @@ cookie (simplest, revocable, works for Next SSR) vs short-lived JWT access + ref
 Default recommendation: **database-backed sessions + HttpOnly SameSite=Lax cookies**.~~
 **Resolved — see D-011 under Accepted.**
 
-**D-038 Verification-provider decision: NO identity or SMS provider is integrated in M1.4.** Inspection
+**[SMS parts superseded by D-057]** **D-038 Verification-provider decision: NO identity or SMS provider is integrated in M1.4.** Inspection
 found no provider contract, API key, data-processing agreement or owner approval, so nothing may
 receive identity or phone data, and nothing is simulated as if it were real. Identity is a
 **manual review** whose _outcome_ is recorded (D-039); SMS is behind an interface that is simulated
@@ -283,7 +283,7 @@ single reviewer is a **limitation** (no dual control); see ROADMAP deferrals.
 Alternatives: store documents in PostgreSQL / ordinary uploads (forbidden by the brief and a data
 breach liability), integrate a provider now (no approved provider, D-038).
 
-**D-040 Phone verification: provider interface, simulated only in development, fail-closed in
+**[Superseded by D-057]** **D-040 Phone verification: provider interface, simulated only in development, fail-closed in
 production.** `SmsService.send(phone, message)`. `SMS_PROVIDER=dev` (default outside production) emails the
 message to Mailpit labelled **SIMULATED — no SMS was sent**; `SMS_PROVIDER=none` (the production default,
 and the only value production accepts) returns 503 _before_ any code is created, so the user is told
@@ -474,6 +474,42 @@ address) is not addressed here; (2) the 3/h per-address limit lets an attacker b
 an hour; (3) password-reset requests still skip the account work for unknown addresses, so a fine-grained timing attacker
 may distinguish them (not equalised in M1.8); (4) timing equality is best effort; (5) mail delivery is fire-and-forget
 (D-020), so a failed send is invisible to the caller by design.
+
+**D-057 Verification is email only; phone and SMS are removed (owner decision, 2026-11-29; supersedes D-040 and the SMS
+parts of D-038, D-042 and D-043).** No phone number is collected from anyone, there are no SMS routes, provider code or
+settings (leftover `SMS_PROVIDER`/`PHONE_CODE_PEPPER` are ignored), and eligibility, submission, approval and public
+listing no longer look at phone data. Unchanged: mandatory email verification and its token rules, the manual identity
+review, admin-only approval, and every other eligibility condition. **No data was deleted:** the two columns and the
+code table remain as deprecated and unused until the owner approves `docs/proposals/drop-phone-data.md`.
+**Locks (D-052):** unchanged in structure. `setPrivateDetails` now edits only the legal name, which `decideEligibility`
+does not read, but it is an approval requirement, so it keeps taking the assistant lock; removing it would save nothing
+and weaken the rule "every writer of application data locks the assistant". Phone-based race tests were replaced by a
+dropped-service-area race and a private-details writer race; with either side of the lock disabled the suite fails.
+**Trade-off the owner should know:** the unique index on verified numbers was the only automatic barrier to one person
+holding several assistant profiles. Email addresses are cheap; the manual identity review is now the sole control and has
+no automatic duplicate detection.
+
+**D-058 Limitations are explained at the decision, not site-wide (owner decision, 2026-11-29).** The footer
+announcement and the home page's "What's live today" block are removed. Two approved sentences appear before posting a
+request and before accepting a quote (see ARCHITECTURE). Related copy that implied bookings ("Book trusted people…",
+"manage your bookings", "Booking an assistant isn't available yet. There are no assistants…") was corrected. Statements
+that nothing was charged or booked stay on accepted requests and quotes.
+
+**D-059 UI redesign "evergreen and marigold" (approved by the owner, 2026-11-29; implements the proposal in
+`docs/proposals/ui-redesign.md`).** Of the six items that needed a decision the owner **included**: richer quote
+cards, the "Choose" / "Yes, select this assistant" wording, the step-by-step application, the review timeline
+instead of the unmet-conditions list before approval, and automated accessibility checks with `@axe-core/playwright`
+(4.14.0, development only). **Not included:** the venue picker (a venue still arrives from a `?location=` link and its
+rules are shown) and "newest" sorting (cheapest first stays). _Quote cards:_ `GET /service-requests/:id` adds
+`assistant.profile` (cities, preferred times, approval month, what was checked), produced by the same visibility
+predicate and allow-list as the public profile, only for pending quotes that can still be chosen, otherwise `null`; no
+private or internal field. _Loading screens_ sit only on routes that can never answer 404 (three list pages moved into
+`(list)` route groups): a loading boundary above a page that calls `notFound()` would stream a 200 first. Colours were
+swapped at the token level, so every page changed together. Fonts are downloaded at build time (`next/font`) and
+served from our origin; the CSP is unchanged and a browser test fails on any violation. **Differences from the
+mockups:** the confirmation is a modal dialog on desktop too (the mockup drew it inline); the phone request form's
+buttons are not pinned to the bottom; on desktop the request form shows one step at a time with the summary beside it
+(no collapsed accordion, no disabled Post button).
 
 **D-012 Payment provider and policies — DEFERRED by the owner on 2026-10-23; required before any real payment implementation (start of Phase 2 payments).** Needs evaluation of current availability and
 requirements for Nigeria (candidates: Paystack, Flutterwave) plus **your decisions** on platform

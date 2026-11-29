@@ -1,11 +1,13 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { Category, City } from '@/lib/catalog';
-import { CategoryCard } from './category-card';
+import { CategoryLink } from './category-link';
 import { EligibilityBadge } from './eligibility-badge';
 import { Pagination } from './pagination';
 import { SearchForm } from './search-form';
 import { EmptyState, UnavailableState } from './states';
 import { TaskList, type TaskRow } from './task-list';
+
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: () => undefined }) }));
 
 const html = (node: React.ReactElement) => renderToStaticMarkup(node);
 
@@ -31,21 +33,12 @@ const city = (slug: string, name: string): City => ({
   locationCount: 0,
 });
 
-describe('CategoryCard', () => {
-  it('links to the category and says plainly when there are no locations', () => {
-    const out = html(<CategoryCard category={category()} />);
-    expect(out).toContain('href="/categories/banks-and-payments"');
-    expect(out).toContain('5 tasks');
-    expect(out).toContain('no locations yet');
-  });
-
-  it('pluralises and shows real location counts', () => {
-    expect(html(<CategoryCard category={category({ taskCount: 1, locationCount: 1 })} />)).toMatch(
-      /1 task.*1 location/s,
-    );
-    expect(html(<CategoryCard category={category({ locationCount: 12 })} />)).toContain(
-      '12 locations',
-    );
+describe('CategoryLink', () => {
+  it('starts a request for that type of place and shows no venue counts', () => {
+    const out = html(<CategoryLink category={category()} />);
+    expect(out).toContain('href="/requests/new?category=banks-and-payments"');
+    expect(out).toContain('Banks &amp; payment offices');
+    expect(out).not.toMatch(/location|no locations yet|\d+ tasks?/i);
   });
 });
 

@@ -24,7 +24,7 @@ export function Pagination({
       return query ? `${basePath}?${query}` : basePath;
     });
   const base =
-    'inline-flex h-10 items-center rounded-xl border border-ink/25 px-4 text-sm font-semibold hover:border-ink';
+    'inline-flex h-11 items-center rounded-xl border border-control px-4 text-sm font-semibold hover:border-ink';
   return (
     <nav aria-label="Pagination" className="mt-8 flex items-center justify-between gap-4">
       {page > 1 ? (

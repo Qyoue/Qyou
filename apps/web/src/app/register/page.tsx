@@ -13,7 +13,7 @@ export default async function RegisterPage() {
   return (
     <AuthShell
       title="Create your account"
-      subtitle="Book trusted people to wait in line for you."
+      subtitle="Get quotes from assistants who can wait in line for you."
       footer={
         <>
           Already have an account?{' '}

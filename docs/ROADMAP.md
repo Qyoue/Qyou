@@ -42,8 +42,11 @@ Suggested milestone order (each is a small vertical slice with its own tests):
   locks on every record that can revoke eligibility, D-052); pending-quote cap e2e tests (D-053); cancellation rule
   documented and tested, owner decision open (D-054); Playwright suite for the marketplace journey on real API +
   web build + test PostgreSQL (D-055). The CI job exists but has never run. See PROGRESS.
-- ⬜ M1.6 Design system foundation (shadcn/ui + Radix evaluation, tokens) and the polished
-  homepage, search results, assistant profile, with loading/empty/error states
+- ✅ **Product refinement (2026-11-29):** contextual notices instead of a site-wide banner (D-058); email-only verification,
+  phone and SMS removed without deleting data (D-057). The destructive cleanup awaits approval
+  (`docs/proposals/drop-phone-data.md`). The approved UI redesign is implemented (D-059).
+- ✅ M1.6 Design system and polished pages: delivered as the approved redesign (D-059); no component library added.
+  Not included: venue picker, quote sorting, screen-reader testing.
 - ✅ **M1.8 Enumeration-safe registration (D-021, D-056).** Same 202 body and no session for every address; a new address gets
   a verification email, an existing active account gets a "you already have an account" note, a suspended one gets
   nothing; per-address limit; web "Check your email" panel; API, component and browser tests. Remaining limitations
@@ -81,20 +84,20 @@ performance tests, production deployment docs, growth features, optional Stellar
 
 ## Launch gates (must be true before any public launch)
 
-| Gate                                                                                                                                                                                     | Where tracked     | Status            |
-| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- | ----------------- |
-| Enumeration-safe registration (done in M1.8; limitations in D-056)                                                                                                                       | M1.8, D-056       | ✅                |
-| Payment provider chosen; fees/refund/payout policy decided                                                                                                                               | D-012             | ⬜ owner decision |
-| First real CI run is green                                                                                                                                                               | D-032             | ⬜ needs a push   |
-| Playwright smoke suite in CI (suite exists; CI job never executed)                                                                                                                       | M1.5.1, D-055     | ⬜ needs a push   |
-| Non-superuser DB owner, secrets management, `FORCE_HTTPS`, real SMTP                                                                                                                     | Phase 6           | ⬜                |
-| Audit-log off-box shipping / tamper evidence                                                                                                                                             | Phase 6, D-028    | ⬜                |
-| Customers and assistants are **told** about quotes, acceptance and cancellation (email/push via the outbox, D-020); today they must revisit the site                                     | M1.5, D-020       | ⬜                |
-| Payment, fee/commission and currency policy before any quote can become a booking (the `NGN` column is a placeholder)                                                                    | M1.5, D-012/D-048 | ⬜ owner decision |
-| Moderation/abuse handling for request and quote text and for repeated cancellations                                                                                                      | M1.5              | ⬜                |
-| Approved **identity-verification provider** (or an approved, documented manual process with dual control) and **SMS provider** selected, contracted and configured (D-038, D-039, D-040) | M1.4, D-038–40    | ⬜ owner decision |
-| Assistant private details (legal name, phone): encryption at rest + retention/erasure policy (D-043)                                                                                     | M1.4, D-043       | ⬜                |
-| Reference data reviewed by the owner (categories, task wording, per-venue restrictions) and real venues entered through the admin API                                                    | M1.3 follow-up    | ⬜ owner/ops task |
+| Gate                                                                                                                                                 | Where tracked     | Status            |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- | ----------------- |
+| Enumeration-safe registration (done in M1.8; limitations in D-056)                                                                                   | M1.8, D-056       | ✅                |
+| Payment provider chosen; fees/refund/payout policy decided                                                                                           | D-012             | ⬜ owner decision |
+| First real CI run is green                                                                                                                           | D-032             | ⬜ needs a push   |
+| Playwright smoke suite in CI (suite exists; CI job never executed)                                                                                   | M1.5.1, D-055     | ⬜ needs a push   |
+| Non-superuser DB owner, secrets management, `FORCE_HTTPS`, real SMTP                                                                                 | Phase 6           | ⬜                |
+| Audit-log off-box shipping / tamper evidence                                                                                                         | Phase 6, D-028    | ⬜                |
+| Customers and assistants are **told** about quotes, acceptance and cancellation (email/push via the outbox, D-020); today they must revisit the site | M1.5, D-020       | ⬜                |
+| Payment, fee/commission and currency policy before any quote can become a booking (the `NGN` column is a placeholder)                                | M1.5, D-012/D-048 | ⬜ owner decision |
+| Moderation/abuse handling for request and quote text and for repeated cancellations                                                                  | M1.5              | ⬜                |
+| Approved **identity-verification provider** (or an approved, documented manual process with dual control) (D-038, D-039)                             | M1.4, D-038–40    | ⬜ owner decision |
+| Assistant private details (legal name; leftover phone data): encryption at rest + retention/erasure policy (D-043)                                   | M1.4, D-043       | ⬜                |
+| Reference data reviewed by the owner (categories, task wording, per-venue restrictions) and real venues entered through the admin API                | M1.3 follow-up    | ⬜ owner/ops task |
 
 ## Deferred / tracked items (from M1.1–M1.3 reviews)
 

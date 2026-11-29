@@ -97,7 +97,7 @@ export default async function AccountPage() {
           Requests
         </h2>
         <p className="mt-1 text-ink-muted">
-          Post what you need done and approved assistants send you quotes. Nothing is charged yet.
+          Post what you need done and approved assistants send you quotes.
         </p>
         <p className="mt-4 flex flex-wrap gap-x-6 gap-y-2">
           <Link

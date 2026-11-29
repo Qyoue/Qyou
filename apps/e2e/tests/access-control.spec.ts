@@ -204,11 +204,11 @@ test.describe('authorization and eligibility boundaries', () => {
     await postQuote(fay, id, 900_000);
     await loginViaUi(page, owner);
     await page.goto(`/requests/${id}`);
-    await expect(page.getByRole('button', { name: /Accept this quote/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Choose / })).toBeVisible();
 
     await suspend(admin, fay);
     await page.reload();
-    await expect(page.getByRole('button', { name: /Accept this quote/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^Choose / })).toHaveCount(0);
     await expect(page.getByText(/can’t take this job right now/)).toBeVisible();
     const state = await db().query(
       `SELECT r.status AS request, q.status AS quote FROM quotes q JOIN service_requests r ON r.id = q."requestId" WHERE r.id = $1`,

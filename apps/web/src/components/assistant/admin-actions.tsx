@@ -14,7 +14,7 @@ const TRANSITION_LABEL: Record<string, string> = {
   SUSPENDED: 'Suspend (revokes the assistant role)',
 };
 
-const area = 'w-full rounded-xl border border-ink/25 bg-surface p-3 text-sm';
+const area = 'w-full rounded-xl border border-control bg-surface p-3 text-sm';
 
 export function IdentityCheckForm({ id }: { id: string }) {
   const { run, pending, error, fieldErrors, notice } = useApiAction();
@@ -53,7 +53,7 @@ export function IdentityCheckForm({ id }: { id: string }) {
           {(['PASSED', 'FAILED', 'INCONCLUSIVE'] as const).map((value) => (
             <label
               key={value}
-              className={`cursor-pointer rounded-full border px-4 py-2 text-sm font-medium ${result === value ? 'border-brand-600 bg-brand-50 text-brand-700' : 'border-ink/25'}`}
+              className={`cursor-pointer rounded-full border px-4 py-2 text-sm font-medium ${result === value ? 'border-brand-600 bg-brand-50 text-brand-700' : 'border-control'}`}
             >
               <input
                 type="radio"
@@ -77,7 +77,7 @@ export function IdentityCheckForm({ id }: { id: string }) {
           maxLength={120}
           onChange={(e) => setEvidenceRef(e.target.value)}
           placeholder="e.g. VID-2026-1042"
-          className="h-11 w-full rounded-xl border border-ink/25 bg-surface px-3 text-sm"
+          className="h-11 w-full rounded-xl border border-control bg-surface px-3 text-sm"
         />
         {fieldErrors.evidenceRef ? (
           <p className="mt-1 text-sm font-medium text-danger">▲ {fieldErrors.evidenceRef}</p>
@@ -166,7 +166,7 @@ export function TransitionForm({
           id="decision"
           value={to}
           onChange={(e) => setTo(e.target.value)}
-          className="h-11 w-full rounded-xl border border-ink/25 bg-surface px-3 text-sm"
+          className="h-11 w-full rounded-xl border border-control bg-surface px-3 text-sm"
         >
           {allowed.map((value) => (
             <option key={value} value={value}>

@@ -23,7 +23,6 @@ import {
   type MissingItem,
 } from './application-state.js';
 import { formatMinutes, validateWindows } from './availability.js';
-import { normalizeNigerianPhone } from './phone.js';
 import type {
   AvailabilityDto,
   CreateDraftDto,
@@ -139,10 +138,8 @@ export class AssistantsService {
       offerCount: profile.taskOffers.length,
       windowCount: profile.availability.length,
       legalName: priv?.legalName ?? null,
-      phone: priv?.phoneE164 ?? null,
     };
     const missing: MissingItem[] = missingForSubmission(snapshot);
-    const phoneVerified = priv?.phoneVerifiedAt != null;
     const scope = editScope(profile.status);
     const submitted = !['DRAFT', 'CHANGES_REQUESTED'].includes(profile.status);
 
@@ -172,8 +169,6 @@ export class AssistantsService {
       },
       private: {
         legalName: priv?.legalName ?? null,
-        phone: priv?.phoneE164 ?? null,
-        phoneVerified,
       },
       services: {
         cities: profile.serviceAreas.map((a) => ({
@@ -233,11 +228,10 @@ export class AssistantsService {
           },
           {
             key: 'private',
-            label: 'Add your legal name and mobile number (kept private)',
-            done: Boolean(priv?.legalName && priv?.phoneE164),
+            label: 'Add your legal name (kept private)',
+            done: Boolean(priv?.legalName),
             required: true,
           },
-          { key: 'phone', label: 'Verify your mobile number', done: phoneVerified, required: true },
           { key: 'submit', label: 'Submit your application', done: submitted, required: true },
           {
             key: 'identity',
@@ -418,47 +412,23 @@ export class AssistantsService {
     const scope = this.assertEditable(profile);
     const current = profile.privateDetails;
 
-    const data: Prisma.AssistantPrivateDetailsUpdateInput = {};
-    const changed: string[] = [];
-
-    if (dto.legalName !== undefined && dto.legalName !== current?.legalName) {
+    if (dto.legalName !== current?.legalName) {
       if (scope === 'limited')
         throw new ConflictException(
           'Your legal name is locked after approval. Contact support to change it',
         );
-      data.legalName = dto.legalName;
-      changed.push('legalName');
-    }
-    if (dto.phone !== undefined) {
-      const phone = normalizeNigerianPhone(dto.phone);
-      if (!phone)
-        throw validationFailed([
-          { path: 'phone', message: 'Enter a Nigerian mobile number, e.g. 0803 123 4567' },
-        ]);
-      if (phone !== current?.phoneE164) {
-        data.phoneE164 = phone;
-        data.phoneVerifiedAt = null; // a different number is unverified until its own code is entered
-        changed.push('phone');
-      }
-    }
-
-    if (changed.length > 0) {
       await this.prisma.$transaction(async (tx) => {
         await lockAssistantForChange(tx, user.id);
-        await tx.assistantPrivateDetails.update({ where: { profileId: profile.id }, data });
-        if (changed.includes('phone')) {
-          // Codes sent to the previous number must not verify the new one.
-          await tx.phoneVerificationToken.updateMany({
-            where: { profileId: profile.id, usedAt: null },
-            data: { usedAt: new Date() },
-          });
-        }
+        await tx.assistantPrivateDetails.update({
+          where: { profileId: profile.id },
+          data: { legalName: dto.legalName },
+        });
         await this.record(
           'assistant.private.updated',
           user,
           profile.id,
           ctx,
-          { fields: changed },
+          { fields: ['legalName'] },
           tx,
         );
       });
@@ -499,7 +469,6 @@ export class AssistantsService {
       offerCount,
       windowCount,
       legalName: profile.privateDetails?.legalName ?? null,
-      phone: profile.privateDetails?.phoneE164 ?? null,
     });
     if (missing.length > 0)
       throw validationFailed(missing.map((m) => ({ path: m.key, message: m.message })));

@@ -7,9 +7,9 @@ export function LocationCard({ location }: { location: Location }) {
   return (
     <Link
       href={`/locations/${location.slug}`}
-      className="group flex h-full flex-col overflow-hidden rounded-card border border-line bg-surface shadow-card transition hover:-translate-y-0.5 hover:shadow-lg"
+      className="group flex h-full flex-col overflow-hidden rounded-card border border-line bg-surface shadow-card hover:border-brand-600"
     >
-      <div className="flex h-24 items-center justify-center bg-gradient-to-br from-brand-50 to-brand-100 text-brand-700">
+      <div className="flex h-24 items-center justify-center bg-canvas text-brand-600">
         <CategoryIcon iconKey={location.category.iconKey} className="h-9 w-9" />
       </div>
       <div className="flex flex-1 flex-col p-5">

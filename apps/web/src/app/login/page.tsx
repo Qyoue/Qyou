@@ -20,7 +20,7 @@ export default async function LoginPage({
   return (
     <AuthShell
       title="Welcome back"
-      subtitle="Log in to manage your bookings."
+      subtitle="Log in to manage your requests."
       footer={
         <>
           New to Qyou?{' '}

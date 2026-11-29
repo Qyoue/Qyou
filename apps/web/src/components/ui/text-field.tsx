@@ -38,8 +38,8 @@ export function TextField({
           aria-describedby={describedBy || undefined}
           className={[
             'h-12 w-full rounded-xl border bg-surface px-4 text-base text-ink placeholder:text-ink-muted/70',
-            'hover:border-ink focus-visible:outline-2 focus-visible:outline-offset-0',
-            error ? 'border-danger' : 'border-ink/25',
+            'hover:border-ink disabled:bg-canvas disabled:text-ink-muted',
+            error ? 'border-danger' : 'border-control',
             trailing ? 'pr-20' : '',
             className ?? '',
           ].join(' ')}
