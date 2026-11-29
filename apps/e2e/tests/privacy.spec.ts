@@ -44,8 +44,6 @@ test.describe('privacy boundaries', () => {
   /** Everything about an assistant that must never be public. */
   const assistantSecrets = (a: Assistant) => [
     a.legalName,
-    a.phone,
-    a.phone.slice(1), // national format without the leading zero
     a.account.email,
     a.account.id,
     'VID-E2E-1',
@@ -91,7 +89,7 @@ test.describe('privacy boundaries', () => {
       for (const secret of [customer.email, customer.id, 'Hidden Customername']) {
         expect(html, `${path} leaked ${secret}`).not.toContain(secret);
       }
-      for (const secret of ['812,345', '812345', 'Competitor-only', ada.legalName, ada.phone]) {
+      for (const secret of ['812,345', '812345', 'Competitor-only', ada.legalName]) {
         expect(html, `${path} leaked ${secret}`).not.toContain(secret);
       }
     }

@@ -65,7 +65,7 @@ export default async function AdminAssistantsPage({
       <nav aria-label="Filter by status" className="mt-5 flex flex-wrap gap-2">
         <Link
           href="/admin/assistants"
-          className={`rounded-full border px-4 py-1.5 text-sm font-medium ${!valid ? 'border-brand-600 bg-brand-50 text-brand-700' : 'border-ink/25'}`}
+          className={`inline-flex min-h-11 items-center rounded-full border px-4 text-sm font-semibold ${!valid ? 'border-brand-600 bg-brand-50 text-brand-700' : 'border-control'}`}
         >
           All
         </Link>
@@ -73,7 +73,7 @@ export default async function AdminAssistantsPage({
           <Link
             key={s}
             href={`/admin/assistants?status=${s}`}
-            className={`rounded-full border px-4 py-1.5 text-sm font-medium ${valid === s ? 'border-brand-600 bg-brand-50 text-brand-700' : 'border-ink/25'}`}
+            className={`inline-flex min-h-11 items-center rounded-full border px-4 text-sm font-semibold ${valid === s ? 'border-brand-600 bg-brand-50 text-brand-700' : 'border-control'}`}
           >
             {STATUS_COPY[s].title}
           </Link>
@@ -86,7 +86,7 @@ export default async function AdminAssistantsPage({
         ) : (
           <>
             <p className="text-sm font-semibold">{countLabel(list.total, 'application')}</p>
-            <div className="mt-3 overflow-x-auto rounded-card border border-line bg-surface">
+            <div className="relative mt-3 overflow-x-auto rounded-card border border-line bg-surface">
               <table className="w-full min-w-[40rem] text-sm">
                 <caption className="sr-only">Assistant applications</caption>
                 <thead className="bg-canvas text-left text-xs uppercase tracking-wide text-ink-muted">
@@ -102,9 +102,6 @@ export default async function AdminAssistantsPage({
                     </th>
                     <th scope="col" className="p-3">
                       Email
-                    </th>
-                    <th scope="col" className="p-3">
-                      Phone
                     </th>
                     <th scope="col" className="p-3">
                       <span className="sr-only">Review</span>
@@ -126,7 +123,6 @@ export default async function AdminAssistantsPage({
                           item.identityOutcome.slice(1).toLowerCase()}
                       </td>
                       <td className="p-3">{item.emailVerified ? '✓ Verified' : 'Not verified'}</td>
-                      <td className="p-3">{item.phoneVerified ? '✓ Verified' : 'Not verified'}</td>
                       <td className="p-3 text-right">
                         <Link
                           href={`/admin/assistants/${item.id}`}

@@ -1,4 +1,5 @@
 import type { Prisma } from '../generated/prisma/client.js';
+import type { PublicQuoteProfile } from '../assistants/assistants-public.service.js';
 import { LANGUAGES } from '../assistants/assistants.schemas.js';
 import { effectiveStatus, acceptsQuotes } from './request-state.js';
 
@@ -71,7 +72,7 @@ export const QUOTE_SELECT = {
   status: true,
   createdAt: true,
   statusChangedAt: true,
-  assistant: { select: { userId: true, slug: true, displayName: true, languages: true } },
+  assistant: { select: { id: true, userId: true, slug: true, displayName: true, languages: true } },
 } satisfies Prisma.QuoteSelect;
 
 export type QuoteRow = Prisma.QuoteGetPayload<{ select: typeof QUOTE_SELECT }>;
@@ -82,9 +83,14 @@ const languageNames = (codes: string[]) =>
 /**
  * A quote as the REQUEST OWNER sees it. The assistant is identified only by public profile data;
  * the profile link is given only while the quote can still be selected (the profile is public only
- * for currently eligible assistants).
+ * for currently eligible assistants). `profile` carries the public details a card compares, under
+ * the same condition; the internal `id` and `userId` are never output.
  */
-export function toOwnerQuoteView(row: QuoteRow, selectable: boolean) {
+export function toOwnerQuoteView(
+  row: QuoteRow,
+  selectable: boolean,
+  profile: PublicQuoteProfile | null,
+) {
   return {
     id: row.id,
     status: row.status,
@@ -97,6 +103,7 @@ export function toOwnerQuoteView(row: QuoteRow, selectable: boolean) {
       displayName: row.assistant.displayName,
       slug: selectable ? row.assistant.slug : null,
       languages: languageNames(row.assistant.languages),
+      profile: selectable ? profile : null,
     },
   };
 }

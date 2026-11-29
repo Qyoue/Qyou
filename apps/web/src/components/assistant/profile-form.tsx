@@ -6,14 +6,18 @@ import { Alert } from '../ui/alert';
 import { Button } from '../ui/button';
 import { TextField } from '../ui/text-field';
 import { useApiAction } from './use-api-action';
+import { useContinue } from './use-continue';
 
 export function ProfileForm({
   profile,
   editScope,
+  nextHref,
 }: {
   profile: NonNullable<OwnDashboard['profile']>;
   editScope: 'full' | 'limited' | 'none';
+  nextHref?: string | undefined;
 }) {
+  const next = useContinue(nextHref);
   const { run, pending, error, fieldErrors, notice } = useApiAction();
   const [bio, setBio] = useState(profile.bio);
   const [languages, setLanguages] = useState<string[]>(profile.languages);
@@ -23,12 +27,13 @@ export function ProfileForm({
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const name = String(new FormData(event.currentTarget).get('displayName') ?? '');
-    await run(
+    const result = await run(
       'PATCH',
       '/api/v1/assistants/me',
       { ...(editScope === 'full' ? { displayName: name } : {}), bio, languages },
       { success: 'Profile saved.' },
     );
+    next.after(result);
   }
 
   return (
@@ -57,7 +62,7 @@ export function ProfileForm({
           rows={5}
           maxLength={600}
           aria-invalid={fieldErrors.bio ? true : undefined}
-          className="w-full rounded-xl border border-ink/25 bg-surface p-4 text-base disabled:opacity-60"
+          className="w-full rounded-xl border border-control bg-surface p-4 text-base disabled:bg-canvas disabled:text-ink-muted"
         />
         <p className="mt-1.5 text-sm text-ink-muted">
           {bio.trim().length}/600 characters · at least 50 · public
@@ -74,7 +79,7 @@ export function ProfileForm({
             return (
               <label
                 key={lang.code}
-                className={`inline-flex cursor-pointer items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium ${checked ? 'border-brand-600 bg-brand-50 text-brand-700' : 'border-ink/25'}`}
+                className={`inline-flex cursor-pointer items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium ${checked ? 'border-brand-600 bg-brand-50 text-brand-700' : 'border-control'}`}
               >
                 <input
                   type="checkbox"
@@ -99,7 +104,7 @@ export function ProfileForm({
       {error ? <Alert tone="error">{error}</Alert> : null}
       {notice ? <Alert tone="success">{notice}</Alert> : null}
       <Button type="submit" loading={pending} disabled={locked}>
-        {pending ? 'Saving…' : 'Save profile'}
+        {pending ? 'Saving…' : next.label('Save profile')}
       </Button>
     </form>
   );

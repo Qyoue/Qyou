@@ -13,12 +13,10 @@ import { AssistantsService } from './assistants.service.js';
 import {
   AvailabilityDto,
   CreateDraftDto,
-  PhoneVerifyDto,
   PrivateDetailsDto,
   ServicesDto,
   UpdateProfileDto,
 } from './assistants.schemas.js';
-import { PhoneVerificationService } from './phone-verification.service.js';
 
 /**
  * The signed-in user's OWN assistant application. There are no ids in these URLs: every operation is
@@ -32,7 +30,6 @@ import { PhoneVerificationService } from './phone-verification.service.js';
 export class AssistantsController {
   constructor(
     private readonly assistants: AssistantsService,
-    private readonly phone: PhoneVerificationService,
     private readonly eligibility: AssistantEligibilityService,
   ) {}
 
@@ -96,30 +93,10 @@ export class AssistantsController {
 
   @Put('private')
   @RequireVerifiedEmail()
-  @ApiOperation({ summary: 'Set PRIVATE legal name and mobile number (never public)' })
+  @ApiOperation({ summary: 'Set the PRIVATE legal name (never public)' })
   @ApiBody(zodBodySchema(PrivateDetailsDto))
   setPrivate(@CurrentUser() user: PublicUser, @Body() dto: PrivateDetailsDto, @Req() req: Request) {
     return this.assistants.setPrivateDetails(user, dto, requestContext(req));
-  }
-
-  @Post('phone/code')
-  @HttpCode(200)
-  @RequireVerifiedEmail()
-  @RateLimit({ name: 'assistant-phone-code', limit: 20, windowSeconds: 3600 })
-  @ApiOperation({
-    summary: 'Send a one-time code to your mobile number (503 if no SMS provider is configured)',
-  })
-  requestPhoneCode(@CurrentUser() user: PublicUser, @Req() req: Request) {
-    return this.phone.requestCode(user, requestContext(req));
-  }
-
-  @Post('phone/verify')
-  @HttpCode(200)
-  @RequireVerifiedEmail()
-  @RateLimit({ name: 'assistant-phone-verify', limit: 30, windowSeconds: 900 })
-  @ApiBody(zodBodySchema(PhoneVerifyDto))
-  verifyPhone(@CurrentUser() user: PublicUser, @Body() dto: PhoneVerifyDto, @Req() req: Request) {
-    return this.phone.verify(user, dto.code, requestContext(req));
   }
 
   @Post('submit')

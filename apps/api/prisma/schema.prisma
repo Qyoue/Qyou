@@ -354,7 +354,10 @@ model AssistantPrivateDetails {
   profileId       String    @unique @db.Uuid
   legalName       String?   @db.VarChar(120)
   /// E.164, Nigerian numbers only at launch (+234 and 10 digits).
+  /// DEPRECATED (D-057): not read or written by the application. Nullable, so it cannot block anyone.
+  /// Kept only until the owner approves the destructive migration that drops it.
   phoneE164       String?   @db.VarChar(16)
+  /// DEPRECATED (D-057): see `phoneE164`.
   phoneVerifiedAt DateTime? @db.Timestamptz(3)
   createdAt       DateTime  @default(now()) @db.Timestamptz(3)
   updatedAt       DateTime  @updatedAt @db.Timestamptz(3)
@@ -406,7 +409,8 @@ model AssistantAvailabilityWindow {
   @@map("assistant_availability_windows")
 }
 
-/// One phone-verification attempt. The 6-digit code is stored only as an HMAC.
+/// DEPRECATED (D-057): phone verification was removed; nothing reads or writes this table. Kept until
+/// the owner approves the destructive migration that drops it.
 model PhoneVerificationToken {
   id        String    @id @default(uuid(7)) @db.Uuid
   profileId String    @db.Uuid

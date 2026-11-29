@@ -65,18 +65,12 @@ export default async function AssistantProfilePage({ params }: Props) {
         <h2 id="verified-heading" className="font-semibold">
           What Qyou has checked
         </h2>
-        <ul className="mt-3 grid gap-2 text-sm sm:grid-cols-3">
+        <ul className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
           <li className="flex items-center gap-2">
             <span aria-hidden="true" className="text-success">
               ✓
             </span>{' '}
             Email verified
-          </li>
-          <li className="flex items-center gap-2">
-            <span aria-hidden="true" className="text-success">
-              ✓
-            </span>{' '}
-            Phone verified
           </li>
           <li className="flex items-center gap-2">
             <span aria-hidden="true" className="text-success">
@@ -174,9 +168,7 @@ export default async function AssistantProfilePage({ params }: Props) {
 
       <p className="mt-10 rounded-card border border-line bg-surface p-5 text-sm text-ink-muted">
         How it works: you post a request, and every approved assistant who serves that area and
-        offers the task can send you a quote. You choose one. Payment and booking confirmation are
-        not available yet, so nothing is charged, and there are no reviews or completed jobs on Qyou
-        so far.
+        offers the task can send you a quote. You choose one.
       </p>
     </main>
   );

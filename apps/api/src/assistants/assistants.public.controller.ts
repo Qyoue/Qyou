@@ -16,7 +16,7 @@ export class AssistantsPublicController {
   @ApiOperation({
     summary: 'Approved, fully verified assistants (paginated)',
     description:
-      'Only assistants who are approved, have a passed identity review and a verified phone and email. Contact details and verification evidence are never included.',
+      'Only assistants who are approved, have a passed identity review and a verified email. Contact details and verification evidence are never included.',
   })
   list(@Query() query: PublicAssistantQuery) {
     return this.assistants.list(query);

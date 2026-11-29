@@ -17,8 +17,8 @@ const EFFECTIVE_TASK = {
 };
 
 /**
- * An assistant is publicly visible only when FULLY eligible: approved, identity passed, phone
- * verified, email verified, active account and role, with at least one open city and offered task.
+ * An assistant is publicly visible only when FULLY eligible: approved, identity passed, email
+ * verified, active account and role, with at least one open city and offered task.
  * Anything less is indistinguishable from "does not exist".
  */
 export interface PublicAssistantFilters {
@@ -39,7 +39,6 @@ export function publicAssistantWhere(
     status: 'APPROVED',
     identityOutcome: 'PASSED',
     user: { status: 'ACTIVE', role: 'ASSISTANT', emailVerifiedAt: { not: null } },
-    privateDetails: { is: { phoneVerifiedAt: { not: null } } },
     ...(filters.language ? { languages: { has: filters.language } } : {}),
     ...(q
       ? {
@@ -67,7 +66,7 @@ export function publicAssistantWhere(
 
 /**
  * The ONLY fields ever selected for public output. Note what is absent: userId, email, legal name,
- * phone, status reason, identity notes — the private table is never joined here.
+ * status reason, identity notes — the private table is never joined here.
  */
 const PUBLIC_SELECT = {
   slug: true,
@@ -184,9 +183,47 @@ export function toPublicAssistantProfile(row: PublicRow) {
       disclaimer: 'Preferred working times only. They do not guarantee that any job is available.',
     },
     // Truthful, deliberately coarse: what was checked, never the evidence or the contact details.
-    verification: { email: true, phone: true, identity: 'Manual review by Qyou' },
+    verification: { email: true, identity: 'Manual review by Qyou' },
     memberSince: row.approvedAt ? row.approvedAt.toISOString().slice(0, 7) : null,
   };
+}
+
+/** What a quote card may show about an assistant: a subset of the public profile, nothing else. */
+export interface PublicQuoteProfile {
+  cities: string[];
+  availability: ReturnType<typeof toPublicAssistantProfile>['availability'];
+  verification: ReturnType<typeof toPublicAssistantProfile>['verification'];
+  memberSince: string | null;
+}
+
+/**
+ * Public details for several assistants at once, keyed by profile id. It goes through the SAME
+ * visibility predicate and field allow-list as the public profile page, so an assistant who is not
+ * publicly visible right now is simply absent and no private column can be selected.
+ */
+export async function publicQuoteProfiles(
+  db: Pick<Prisma.TransactionClient, 'assistantProfile'>,
+  profileIds: string[],
+): Promise<Map<string, PublicQuoteProfile>> {
+  if (profileIds.length === 0) return new Map();
+  const rows = await db.assistantProfile.findMany({
+    where: { AND: [publicAssistantWhere(), { id: { in: profileIds } }] },
+    select: { id: true, ...PUBLIC_SELECT },
+  });
+  return new Map(
+    rows.map((row) => {
+      const profile = toPublicAssistantProfile(row);
+      return [
+        row.id,
+        {
+          cities: profile.serviceAreas.map((c) => c.name),
+          availability: profile.availability,
+          verification: profile.verification,
+          memberSince: profile.memberSince,
+        },
+      ];
+    }),
+  );
 }
 
 @Injectable()

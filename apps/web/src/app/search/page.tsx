@@ -51,9 +51,7 @@ export default async function SearchPage({
               title={
                 filtered ? 'No locations match your search' : 'No locations have been added yet'
               }
-              {...(filtered
-                ? { action: { href: '/search', label: 'Clear filters' } }
-                : { action: { href: '/', label: 'Browse types of place' } })}
+              action={{ href: '/requests/new', label: 'Post a request' }}
             >
               {filtered ? (
                 <>
@@ -66,6 +64,17 @@ export default async function SearchPage({
                   assistants can and can’t do for each type of place.
                 </>
               )}
+              <p className="mt-3">
+                You don’t need a listed place: post a request with just your city.
+                {filtered ? (
+                  <>
+                    {' '}
+                    <Link href="/search" className="font-semibold underline underline-offset-2">
+                      Clear filters
+                    </Link>
+                  </>
+                ) : null}
+              </p>
             </EmptyState>
           </>
         ) : (

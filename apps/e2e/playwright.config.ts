@@ -44,7 +44,6 @@ export default defineConfig({
         CORS_ORIGINS: WEB_URL,
         WEB_BASE_URL: WEB_URL,
         TRUST_PROXY: '0',
-        SMS_PROVIDER: 'none',
       },
     },
     {

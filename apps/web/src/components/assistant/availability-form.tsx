@@ -11,17 +11,21 @@ import {
 import { Alert } from '../ui/alert';
 import { Button } from '../ui/button';
 import { useApiAction } from './use-api-action';
+import { useContinue } from './use-continue';
 
 const timeInput =
-  'h-10 rounded-lg border border-ink/25 bg-surface px-2 text-sm disabled:opacity-60';
+  'h-11 rounded-xl border border-control bg-surface px-2 text-sm disabled:bg-canvas disabled:text-ink-muted';
 
 export function AvailabilityForm({
   current,
   locked,
+  nextHref,
 }: {
   current: NonNullable<OwnDashboard['availability']>;
   locked: boolean;
+  nextHref?: string | undefined;
 }) {
+  const next = useContinue(nextHref);
   const { run, pending, error, fieldErrors, notice } = useApiAction();
   const [days, setDays] = useState<DayWindows>(windowsToDays(current.windows));
   const [note, setNote] = useState(current.note ?? '');
@@ -34,12 +38,13 @@ export function AvailabilityForm({
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
-    await run(
+    const result = await run(
       'PUT',
       '/api/v1/assistants/me/availability',
       { windows: daysToWindows(days), note: note.trim() === '' ? null : note.trim() },
       { success: 'Availability saved.' },
     );
+    next.after(result);
   }
 
   return (
@@ -59,7 +64,7 @@ export function AvailabilityForm({
                     [day]: [...(d[day] ?? []), { start: '08:00', end: '12:00' }],
                   }))
                 }
-                className="text-sm font-semibold text-brand-700 underline underline-offset-2 disabled:opacity-50"
+                className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-600 underline underline-offset-2 disabled:text-ink-muted"
               >
                 Add time
               </button>
@@ -102,7 +107,7 @@ export function AvailabilityForm({
                         [day]: (d[day] ?? []).filter((_, i) => i !== index),
                       }))
                     }
-                    className="text-sm text-danger underline underline-offset-2 disabled:opacity-50"
+                    className="inline-flex min-h-11 items-center text-sm text-danger underline underline-offset-2 disabled:text-ink-muted"
                   >
                     Remove
                     <span className="sr-only">
@@ -126,14 +131,14 @@ export function AvailabilityForm({
           maxLength={200}
           disabled={locked}
           onChange={(e) => setNote(e.target.value)}
-          className="h-12 w-full rounded-xl border border-ink/25 bg-surface px-4"
+          className="h-12 w-full rounded-xl border border-control bg-surface px-4"
         />
       </div>
       {fieldErrors.windows ? <Alert tone="error">{fieldErrors.windows}</Alert> : null}
       {error ? <Alert tone="error">{error}</Alert> : null}
       {notice ? <Alert tone="success">{notice}</Alert> : null}
       <Button type="submit" loading={pending} disabled={locked}>
-        {pending ? 'Saving…' : 'Save availability'}
+        {pending ? 'Saving…' : next.label('Save availability')}
       </Button>
     </form>
   );

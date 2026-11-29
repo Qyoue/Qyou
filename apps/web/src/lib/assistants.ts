@@ -57,7 +57,7 @@ export interface PublicAssistantProfile {
     windows: TimeWindow[];
     disclaimer: string;
   };
-  verification: { email: boolean; phone: boolean; identity: string };
+  verification: { email: boolean; identity: string };
   memberSince: string | null;
 }
 
@@ -108,7 +108,7 @@ export interface OwnDashboard {
     availabilityNote: string | null;
     publicUrl: string | null;
   };
-  private: null | { legalName: string | null; phone: string | null; phoneVerified: boolean };
+  private: null | { legalName: string | null };
   services: null | {
     cities: { id: string; slug: string; name: string; active: boolean }[];
     tasks: {
@@ -142,7 +142,7 @@ export const STATUS_COPY: Record<
   },
   SUBMITTED: {
     title: 'Submitted',
-    body: 'Your application is in the queue for review. You can still verify your phone number while you wait.',
+    body: 'Your application is in the queue for review.',
     tone: 'info',
   },
   UNDER_REVIEW: {
@@ -198,7 +198,6 @@ export interface AdminListItem {
   status: ApplicationStatus;
   identityOutcome: 'PENDING' | 'PASSED' | 'FAILED' | 'INCONCLUSIVE';
   emailVerified: boolean;
-  phoneVerified: boolean;
   submittedAt: string | null;
   statusChangedAt: string;
 }
@@ -225,7 +224,7 @@ export interface AdminDetail {
     languages: string[];
     availabilityNote: string | null;
   };
-  private: { legalName: string | null; phone: string | null; phoneVerified: boolean };
+  private: { legalName: string | null };
   services: {
     cities: { slug: string; name: string }[];
     tasks: { slug: string; name: string; category: string; eligibility: Eligibility }[];
@@ -242,7 +241,6 @@ export interface AdminDetail {
   }[];
   requirements: {
     emailVerified: boolean;
-    phoneVerified: boolean;
     identityPassed: boolean;
     profileComplete: boolean;
     missing: { key: string; message: string }[];

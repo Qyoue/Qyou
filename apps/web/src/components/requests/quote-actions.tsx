@@ -1,55 +1,71 @@
 'use client';
 
+import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { formatNaira, type OwnerQuote, type RequestStatus } from '@/lib/requests';
 import { Alert } from '../ui/alert';
 import { Button } from '../ui/button';
+import { ConfirmDialog } from '../ui/confirm-dialog';
+import { LimitationNotice, SELECTION_NOTICE } from './limitation-notice';
 import { useApiAction } from '../assistant/use-api-action';
 
-/** Accept one quote. Confirms first because it closes the others; the API re-checks everything. */
+/**
+ * Choose one quote. Confirms in a dialog first because it closes the others; the notice that this
+ * is not a payment or a booking is on screen before anything is sent. The API re-checks everything.
+ */
 export function SelectQuoteButton({ requestId, quote }: { requestId: string; quote: OwnerQuote }) {
   const { run, pending, error } = useApiAction();
+  const router = useRouter();
   const [confirming, setConfirming] = useState(false);
+  const name = quote.assistant.displayName;
 
-  if (!confirming)
-    return (
-      <Button size="sm" onClick={() => setConfirming(true)}>
-        Accept this quote
-        <span className="sr-only"> from {quote.assistant.displayName}</span>
-      </Button>
-    );
+  function close() {
+    setConfirming(false);
+    // After a refusal the list is probably stale (someone else was chosen, or they became ineligible).
+    if (error) router.refresh();
+  }
+
   return (
-    <div className="space-y-2">
-      <p className="text-sm">
-        Accept {formatNaira(quote.amountKobo)} from <strong>{quote.assistant.displayName}</strong>?
-        The other quotes will be closed. Nothing is charged: payment isn’t available yet.
-      </p>
-      {error ? <Alert tone="error">{error}</Alert> : null}
-      <div className="flex gap-2">
-        <Button
-          size="sm"
-          loading={pending}
-          onClick={async () => {
-            const res = await run(
-              'POST',
-              `/api/v1/service-requests/${requestId}/quotes/${quote.id}/select`,
-              {},
-            );
-            if (!res.ok) setConfirming(false);
-          }}
-        >
-          {pending ? 'Accepting…' : 'Yes, accept'}
-        </Button>
-        <Button
-          size="sm"
-          variant="secondary"
-          disabled={pending}
-          onClick={() => setConfirming(false)}
-        >
-          Not now
-        </Button>
-      </div>
-    </div>
+    <>
+      <Button fullWidth aria-label={`Choose ${name}`} onClick={() => setConfirming(true)}>
+        Choose
+      </Button>
+      {confirming ? (
+        <ConfirmDialog title={`Choose ${name}?`} onClose={close}>
+          <dl className="grid grid-cols-[1fr_auto] gap-2">
+            <dt className="text-ink-muted">Quoted price</dt>
+            <dd className="text-right font-bold">{formatNaira(quote.amountKobo)}</dd>
+            <dt className="text-ink-muted">Other quotes</dt>
+            <dd className="text-right font-bold">Will be closed</dd>
+          </dl>
+          <LimitationNotice id={`selection-notice-${quote.id}`}>
+            {SELECTION_NOTICE}
+          </LimitationNotice>
+          {error ? <Alert tone="error">{error}</Alert> : null}
+          <div className="flex flex-col gap-3">
+            <Button
+              fullWidth
+              loading={pending}
+              disabled={Boolean(error)}
+              aria-describedby={`selection-notice-${quote.id}`}
+              onClick={async () => {
+                const res = await run(
+                  'POST',
+                  `/api/v1/service-requests/${requestId}/quotes/${quote.id}/select`,
+                  {},
+                );
+                if (res.ok) setConfirming(false);
+              }}
+            >
+              {pending ? 'Selecting…' : 'Yes, select this assistant'}
+            </Button>
+            <Button fullWidth variant="secondary" disabled={pending} onClick={close}>
+              {error ? 'Close' : 'Not now'}
+            </Button>
+          </div>
+        </ConfirmDialog>
+      ) : null}
+    </>
   );
 }
 
@@ -94,7 +110,7 @@ export function CancelRequestForm({
         rows={3}
         onChange={(e) => setReason(e.target.value)}
         aria-invalid={fieldErrors.reason ? true : undefined}
-        className="w-full rounded-xl border border-ink/25 bg-surface p-3 text-sm"
+        className="w-full rounded-xl border border-control bg-surface p-3 text-sm"
       />
       {fieldErrors.reason ? (
         <p className="text-sm font-medium text-danger">▲ {fieldErrors.reason}</p>

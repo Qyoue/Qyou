@@ -52,3 +52,28 @@ export async function apiThroughWeb(
   const text = await res.text();
   return { status: res.status(), text, json: text ? JSON.parse(text) : null };
 }
+
+/** Presses "Choose" on a quote and confirms in the dialog. */
+export async function chooseQuote(page: Page, assistantName?: string): Promise<void> {
+  await page
+    .getByRole('button', { name: assistantName ? `Choose ${assistantName}` : /^Choose / })
+    .first()
+    .click();
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: 'Yes, select this assistant' })
+    .click();
+}
+
+/** Walks the first two steps of the request form, leaving it on "Details and post". */
+export async function fillRequestSteps(
+  page: Page,
+  choice: { category: string; task: string; city: string },
+): Promise<void> {
+  await page.getByLabel('Type of place').selectOption({ label: choice.category });
+  await page.getByRole('radio', { name: new RegExp(choice.task) }).check();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByLabel('City').selectOption({ label: choice.city });
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page.getByLabel('Describe the job')).toBeVisible();
+}

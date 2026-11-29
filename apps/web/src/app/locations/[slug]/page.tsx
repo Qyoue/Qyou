@@ -92,8 +92,7 @@ export default async function LocationPage({ params }: Props) {
       </section>
 
       <p className="mt-10 rounded-card border border-line bg-surface p-5 text-sm text-ink-muted">
-        Booking an assistant isn’t available yet. There are no assistants on Qyou so far; this page
-        shows what will be possible here.
+        To get help here, post a request. Eligible assistants who match it can send you a quote.
       </p>
     </main>
   );

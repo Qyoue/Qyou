@@ -1,44 +1,75 @@
 @import 'tailwindcss';
 
 /*
- * Qyou design tokens. Warm coral accent on restrained warm neutrals.
- * Contrast (on white): brand-600 4.7:1 (buttons, white text), brand-700 5.9:1 (coral text).
- * brand-500 is decorative only (3.4:1) — never use it for text.
+ * Qyou design tokens: "evergreen and marigold" (docs/proposals/ui-redesign.md, approved).
+ * Contrast: ink 17.5:1 and ink-muted 6.6:1 on white (6.0:1 on sand); white on brand-600 9.3:1;
+ * brand-600 on brand-50 7.9:1; control border 3.4:1 (WCAG 1.4.11). `accent` (marigold) marks the
+ * current step and avatars: never use it for text.
  */
 @theme {
-  --color-brand-50: #fff1ee;
-  --color-brand-100: #ffe0d9;
-  --color-brand-500: #ef5b43;
-  --color-brand-600: #d13f29;
-  --color-brand-700: #b8341f;
+  --color-brand-50: #e6f0ea;
+  --color-brand-100: #d3e6db;
+  --color-brand-500: #2f7a5c;
+  --color-brand-600: #14513b;
+  --color-brand-700: #0f3f2e;
 
-  --color-ink: #1f1d1b;
-  --color-ink-muted: #6b6560;
+  --color-accent: #f2a93b;
+
+  --color-ink: #191a17;
+  --color-ink-muted: #5b5e57;
   --color-surface: #ffffff;
-  --color-canvas: #fffbf8;
-  --color-line: #ece6e1;
+  --color-canvas: #f6f4ef;
+  --color-line: #e4e1d9;
+  --color-control: #8a8d85;
+  --color-disabled: #d9d5cb;
+  --color-disabled-ink: #3f423c;
+  --color-skeleton: #eceae3;
 
-  --color-success: #1a7f4b;
-  --color-warning: #9a6700;
-  --color-danger: #c4271c;
+  --color-success: #176b41;
+  --color-warning: #7a4b00;
+  --color-warning-bg: #fbf0d9;
+  --color-danger: #b3261e;
+  --color-focus: #1d5fd6;
 
-  --radius-card: 1rem;
-  --shadow-card: 0 1px 2px rgb(31 29 27 / 0.06), 0 4px 16px rgb(31 29 27 / 0.06);
+  --radius-card: 1.125rem;
+  --shadow-card: 0 1px 3px rgb(25 26 23 / 0.08);
 
-  --font-sans:
-    ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-sans: var(--font-figtree), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-bricolage), var(--font-figtree), ui-sans-serif, system-ui, sans-serif;
 }
 
 @layer base {
   html {
-    background: var(--color-canvas);
+    background: var(--color-surface);
     color: var(--color-ink);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
   }
 
+  h1,
+  h2 {
+    font-family: var(--font-display);
+  }
+
   :focus-visible {
-    outline: 2px solid var(--color-brand-700);
+    outline: 3px solid var(--color-focus);
     outline-offset: 2px;
+  }
+
+  /* Room for the fixed bottom bar on phones, only when it is on the page. */
+  @media (max-width: 767px) {
+    body:has([data-tabbar]) {
+      padding-bottom: 4.5rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation: none !important;
+      transition: none !important;
+      scroll-behavior: auto !important;
+    }
   }
 }

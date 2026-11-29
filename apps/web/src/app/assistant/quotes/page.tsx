@@ -61,7 +61,7 @@ export default async function MyQuotesPage({
                 <li key={quote.id}>
                   <Link
                     href={`/assistant/requests/${request.id}`}
-                    className="block rounded-card border border-line bg-surface p-5 shadow-card hover:shadow-lg"
+                    className="block rounded-card border border-line bg-surface p-5 shadow-card hover:border-brand-600"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <h2 className="text-lg font-semibold">{request.task.name}</h2>

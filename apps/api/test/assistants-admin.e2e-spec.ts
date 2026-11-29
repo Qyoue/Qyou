@@ -10,7 +10,6 @@ import {
   recordIdentity,
   startApplication,
   submitted,
-  verifyPhone,
   type Catalog,
 } from './support/assistants.js';
 import {
@@ -171,7 +170,6 @@ describe('Assistants: administrator review (e2e, real PostgreSQL)', () => {
         id: a.profileId,
         displayName: 'Alpha Applicant',
         status: 'SUBMITTED',
-        phoneVerified: true,
         emailVerified: true,
         identityOutcome: 'PENDING',
       });
@@ -188,15 +186,11 @@ describe('Assistants: administrator review (e2e, real PostgreSQL)', () => {
       const a = await submitted(ctx, api, catalog);
       const before = (await adminAudits('admin.assistant.private_viewed')).length;
       const res = (await api.get(`/admin/assistants/${a.profileId}`, as(admin)).expect(200)).body;
-      expect(res.private).toEqual({
-        legalName: 'Adaeze Obi',
-        phone: `+234${a.phone.slice(1)}`,
-        phoneVerified: true,
-      });
+      expect(res.private).toEqual({ legalName: 'Adaeze Obi' });
+      expect(JSON.stringify(res)).not.toMatch(/phone/i);
       expect(res.applicant).toMatchObject({ role: 'CUSTOMER', accountStatus: 'ACTIVE' });
       expect(res.requirements).toMatchObject({
         emailVerified: true,
-        phoneVerified: true,
         identityPassed: false,
         profileComplete: true,
       });
@@ -450,16 +444,15 @@ describe('Assistants: administrator review (e2e, real PostgreSQL)', () => {
       expect(await adminAudits('admin.assistant.approved')).toHaveLength(0);
     });
 
-    it('is blocked without a verified phone (the applicant submitted without one)', async () => {
+    it('approves an applicant who has no phone number, but never without a passed identity review', async () => {
       const a = await startApplication(api);
       await completeProfile(api, a, catalog);
       await api.post('/assistants/me/submit', {}, as(a.user)).expect(200);
       await move(api, admin, a.profileId, 'UNDER_REVIEW').expect(200);
-      await recordIdentity(api, admin, a.profileId).expect(201);
       expect((await approve(a.profileId)).body.blockers).toEqual([
-        'The applicant has not verified their mobile number',
+        'The identity review has not passed',
       ]);
-      await verifyPhone(ctx, api, a);
+      await recordIdentity(api, admin, a.profileId).expect(201);
       await approve(a.profileId).expect(200);
     });
 
@@ -593,9 +586,9 @@ describe('Assistants: administrator review (e2e, real PostgreSQL)', () => {
       await move(api, admin, a.profileId, 'SUSPENDED', 'Pending investigation of a report.').expect(
         200,
       );
-      await ownerPrisma().assistantPrivateDetails.update({
-        where: { profileId: a.profileId },
-        data: { phoneVerifiedAt: null },
+      await ownerPrisma().user.update({
+        where: { id: a.user.id },
+        data: { emailVerifiedAt: null },
       });
       const blocked = await move(
         api,
@@ -604,11 +597,11 @@ describe('Assistants: administrator review (e2e, real PostgreSQL)', () => {
         'APPROVED',
         'Investigation closed, reinstating.',
       ).expect(409);
-      expect(blocked.body.blockers).toEqual(['The applicant has not verified their mobile number']);
+      expect(blocked.body.blockers).toEqual(['The applicant has not verified their email address']);
       expect((await profile(a.profileId)).user.role).toBe('CUSTOMER');
-      await ownerPrisma().assistantPrivateDetails.update({
-        where: { profileId: a.profileId },
-        data: { phoneVerifiedAt: new Date() },
+      await ownerPrisma().user.update({
+        where: { id: a.user.id },
+        data: { emailVerifiedAt: new Date() },
       });
       await move(api, admin, a.profileId, 'APPROVED', 'Investigation closed, reinstating.').expect(
         200,

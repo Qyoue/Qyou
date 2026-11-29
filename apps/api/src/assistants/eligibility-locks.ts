@@ -51,7 +51,7 @@ export async function lockForEligibilityDecision(
 
 /**
  * Writer side: take this FIRST in any transaction that changes the user's role, the assistant
- * profile's status or identity outcome, phone verification (when revoked), service areas or offers.
+ * profile's status or identity outcome, private application details, service areas or offers.
  * Re-entrant within a transaction.
  */
 export async function lockAssistantForChange(

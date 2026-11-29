@@ -112,7 +112,6 @@ export interface Assistant {
   slug: string;
   displayName: string;
   legalName: string;
-  phone: string;
 }
 
 export interface AssistantOptions {
@@ -123,13 +122,12 @@ export interface AssistantOptions {
   stopAt?: 'DRAFT' | 'APPROVED';
 }
 
-let phoneCounter = 0;
+let assistantCounter = 0;
 
 /**
  * An assistant onboarded through the REAL application workflow (draft → profile → services →
- * availability → private details → submit → admin review → identity outcome → approval). Only the
- * two things that need an external provider are set directly in the database, exactly as the API
- * e2e suite does: email verification and phone ownership (no real SMS in tests).
+ * availability → private details → submit → admin review → identity outcome → approval). Only email
+ * verification is set directly in the database, exactly as the API e2e suite does (no inbox).
  */
 export async function createApprovedAssistant(
   admin: Account,
@@ -146,9 +144,8 @@ export async function createApprovedAssistant(
   const profileId = profile.rows[0].id as string;
   const slug = profile.rows[0].slug as string;
 
-  phoneCounter += 1;
-  const phone = `0803${String(Date.now() % 1000).padStart(3, '0')}${String(phoneCounter).padStart(4, '0')}`;
-  const legalName = `Private Legalname${phoneCounter}`;
+  assistantCounter += 1;
+  const legalName = `Private Legalname${assistantCounter}`;
   await ok(
     200,
     'PATCH',
@@ -174,18 +171,13 @@ export async function createApprovedAssistant(
     { windows: [{ dayOfWeek: 1, start: '08:00', end: '12:00' }] },
     t,
   );
-  await ok(200, 'PUT', '/assistants/me/private', { legalName, phone }, t);
-  await db().query(
-    `UPDATE assistant_private_details SET "phoneVerifiedAt" = now() WHERE "profileId" = $1`,
-    [profileId],
-  );
+  await ok(200, 'PUT', '/assistants/me/private', { legalName }, t);
   const result: Assistant = {
     account,
     profileId,
     slug,
     displayName: options.displayName,
     legalName,
-    phone,
   };
   if (options.stopAt === 'DRAFT') return result;
 

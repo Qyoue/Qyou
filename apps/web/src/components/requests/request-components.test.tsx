@@ -5,8 +5,10 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import type { CatalogTree } from '@/lib/catalog-tree';
 import type { Task } from '@/lib/catalog';
 import type { OwnerQuote, RequestView } from '@/lib/requests';
+import { POSTING_NOTICE, SELECTION_NOTICE } from './limitation-notice';
 import { NewRequestForm, type VenueForForm } from './new-request-form';
 import { CancelRequestForm, SelectQuoteButton } from './quote-actions';
+import { QuoteCard } from './quote-card';
 import { QuoteForm, WithdrawQuoteButton } from './quote-form';
 import { RequestFacts, RequestRow, StatusPill } from './request-summary';
 
@@ -25,6 +27,13 @@ function mockFetch(handler: (url: string, init: RequestInit) => Response) {
 const lastCall = (fn: ReturnType<typeof mockFetch>) =>
   fn.mock.calls.at(-1) as unknown as [string, RequestInit];
 const lastBody = (fn: ReturnType<typeof mockFetch>) => JSON.parse(String(lastCall(fn)[1].body));
+
+// jsdom has no modal dialog support; this is the part of the browser behaviour the tests rely on.
+beforeAll(() => {
+  HTMLDialogElement.prototype.showModal ??= function showModal(this: HTMLDialogElement) {
+    this.open = true;
+  };
+});
 
 afterEach(() => {
   cleanup();
@@ -79,30 +88,54 @@ const catalog: CatalogTree = {
 };
 const created = { request: { id: 'req-123' }, quotes: [] };
 
-async function fillBasics(user: ReturnType<typeof userEvent.setup>, taskName = 'Hold your place') {
+type User = ReturnType<typeof userEvent.setup>;
+const next = (user: User) => user.click(screen.getByRole('button', { name: 'Continue' }));
+const post = (user: User) => user.click(screen.getByRole('button', { name: 'Post request' }));
+const pickTask = (user: User, name: RegExp) => user.click(screen.getByRole('radio', { name }));
+
+/** Step 1 (type + task) and step 2 (city), leaving the form on step 2. */
+async function toWhere(user: User, taskName = /Hold your place/) {
+  await user.selectOptions(screen.getByLabelText('Type of place'), 'banks');
+  await pickTask(user, taskName);
+  await next(user);
   await user.selectOptions(screen.getByLabelText('City'), 'city-1');
-  await user.selectOptions(screen.getByLabelText('What do you need done?'), taskName);
+}
+/** All the way to step 3 with a description typed. */
+async function toPost(user: User, taskName = /Hold your place/) {
+  await toWhere(user, taskName);
+  if (screen.queryByRole('checkbox')) await user.click(screen.getByRole('checkbox'));
+  await next(user);
   await user.type(
     screen.getByLabelText('Describe the job'),
     'Hold my place in the morning line please.',
   );
 }
+const renderForm = (initial: Parameters<typeof NewRequestForm>[0]['initial'] = {}) =>
+  render(<NewRequestForm catalog={catalog} venue={null} today="2026-10-24" initial={initial} />);
 
 describe('NewRequestForm', () => {
-  it('never offers a non-delegable task', () => {
-    render(<NewRequestForm catalog={catalog} venue={null} today="2026-10-24" initial={{}} />);
-    const options = screen.getAllByRole('option').map((o) => o.textContent);
-    expect(options).toContain('Hold your place');
-    expect(options).toContain('Submit documents');
-    expect(options).not.toContain('Biometrics');
+  it('never offers a non-delegable task, and explains why it can’t be chosen', async () => {
+    renderForm({ category: 'banks' });
+    expect(screen.getAllByRole('radio')).toHaveLength(2);
+    expect(screen.queryByRole('radio', { name: /Biometrics/ })).toBeNull();
+    expect(screen.getByText('Biometrics.').closest('li')!.textContent).toContain('In person only.');
   });
 
-  it('posts a flexible request and goes to the new request page', async () => {
+  it('goes step by step, keeps what was typed when going back, and posts nothing until the end', async () => {
     const fetchMock = mockFetch(() => json(201, created));
-    render(<NewRequestForm catalog={catalog} venue={null} today="2026-10-24" initial={{}} />);
+    renderForm();
     const user = userEvent.setup();
-    await fillBasics(user);
-    await user.click(screen.getByRole('button', { name: 'Post request' }));
+    expect(screen.getByText('Step 1 of 3: Task')).toBeTruthy();
+    await toPost(user);
+    expect(screen.getByText('Step 3 of 3: Details and post')).toBeTruthy();
+    expect(fetchMock).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Back' }));
+    expect((screen.getByLabelText('City') as HTMLSelectElement).value).toBe('city-1');
+    await next(user);
+    expect((screen.getByLabelText('Describe the job') as HTMLTextAreaElement).value).toBe(
+      'Hold my place in the morning line please.',
+    );
+    await post(user);
     await waitFor(() => expect(push).toHaveBeenCalledWith('/requests/req-123'));
     expect(lastCall(fetchMock)[0]).toBe('/api/v1/service-requests');
     expect(lastBody(fetchMock)).toEqual({
@@ -113,30 +146,56 @@ describe('NewRequestForm', () => {
     });
   });
 
-  it('shows the authorization checkbox only for tasks that need it and sends the confirmation', async () => {
-    const fetchMock = mockFetch(() => json(201, created));
-    render(<NewRequestForm catalog={catalog} venue={null} today="2026-10-24" initial={{}} />);
+  it('will not move on without a task, a city, or a day when a day was asked for', async () => {
+    renderForm();
     const user = userEvent.setup();
-    await fillBasics(user);
+    await next(user);
+    expect(screen.getByText('Choose what you need done.')).toBeTruthy();
+    await user.selectOptions(screen.getByLabelText('Type of place'), 'banks');
+    await pickTask(user, /Hold your place/);
+    await next(user);
+    await next(user);
+    expect(screen.getByText('Choose a city.')).toBeTruthy();
+    expect(screen.getByLabelText('City').getAttribute('aria-invalid')).toBe('true');
+    await user.selectOptions(screen.getByLabelText('City'), 'city-1');
+    await user.click(screen.getByLabelText('On a specific day'));
+    await next(user);
+    expect(screen.getByText('Choose the day you need help.')).toBeTruthy();
+    expect(screen.getByText('Step 2 of 3: Where and when')).toBeTruthy();
+  });
+
+  it('asks for authorization only for tasks that need it, requires it, and sends the confirmation', async () => {
+    const fetchMock = mockFetch(() => json(201, created));
+    renderForm();
+    const user = userEvent.setup();
+    await toWhere(user);
     expect(screen.queryByRole('checkbox')).toBeNull();
-    await user.selectOptions(screen.getByLabelText('What do you need done?'), 'Submit documents');
+    await user.click(screen.getByRole('button', { name: 'Back' }));
+    await pickTask(user, /Submit documents/);
+    await next(user);
     expect(screen.getByText('A signed letter from you.')).toBeTruthy();
+    await next(user);
+    expect(screen.getByText('Confirm that you will provide this authorization.')).toBeTruthy();
     await user.click(screen.getByRole('checkbox'));
-    await user.click(screen.getByRole('button', { name: 'Post request' }));
+    await next(user);
+    await user.type(screen.getByLabelText('Describe the job'), 'Submit my documents please.');
+    await post(user);
     await waitFor(() => expect(push).toHaveBeenCalled());
     expect(lastBody(fetchMock)).toMatchObject({ taskId: 'docs', confirmsAuthorization: true });
   });
 
   it('sends a dated schedule with the chosen time of day and restricts the date picker to today onwards', async () => {
     const fetchMock = mockFetch(() => json(201, created));
-    render(<NewRequestForm catalog={catalog} venue={null} today="2026-10-24" initial={{}} />);
+    renderForm();
     const user = userEvent.setup();
-    await fillBasics(user);
+    await toWhere(user);
     await user.click(screen.getByLabelText('On a specific day'));
     expect(screen.getByLabelText('Day').getAttribute('min')).toBe('2026-10-24');
     await user.type(screen.getByLabelText('Day'), '2026-10-30');
     await user.selectOptions(screen.getByLabelText('Time of day'), 'Morning');
-    await user.click(screen.getByRole('button', { name: 'Post request' }));
+    await next(user);
+    await user.type(screen.getByLabelText('Describe the job'), 'Hold my place please.');
+    await post(user);
     await waitFor(() => expect(push).toHaveBeenCalled());
     expect(lastBody(fetchMock).schedule).toEqual({
       kind: 'ON_DATE',
@@ -145,21 +204,32 @@ describe('NewRequestForm', () => {
     });
   });
 
-  it('does not call the API without a task, and shows API field errors without navigating', async () => {
-    const fetchMock = mockFetch(() =>
+  it('takes the customer to the step that holds an API field error, without navigating', async () => {
+    mockFetch(() =>
+      json(400, {
+        message: 'Validation failed',
+        issues: [{ path: 'schedule.date', message: 'That day has passed.' }],
+      }),
+    );
+    renderForm();
+    const user = userEvent.setup();
+    await toPost(user);
+    await post(user);
+    expect(await screen.findByText('Step 2 of 3: Where and when')).toBeTruthy();
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it('shows an API error about the description on the last step', async () => {
+    mockFetch(() =>
       json(400, {
         message: 'Validation failed',
         issues: [{ path: 'description', message: 'Please remove phone numbers, email addresses.' }],
       }),
     );
-    render(<NewRequestForm catalog={catalog} venue={null} today="2026-10-24" initial={{}} />);
+    renderForm();
     const user = userEvent.setup();
-    await user.click(screen.getByRole('button', { name: 'Post request' }));
-    expect(await screen.findByText('Choose what you need done.')).toBeTruthy();
-    expect(fetchMock).not.toHaveBeenCalled();
-
-    await fillBasics(user);
-    await user.click(screen.getByRole('button', { name: 'Post request' }));
+    await toPost(user);
+    await post(user);
     expect(await screen.findByText(/Please remove phone numbers/)).toBeTruthy();
     expect(push).not.toHaveBeenCalled();
   });
@@ -180,24 +250,30 @@ describe('NewRequestForm', () => {
         {
           ...task('docs', 'Submit documents', 'REQUIRES_AUTHORIZATION'),
           effectiveEligibility: 'REQUIRES_AUTHORIZATION',
-          venueNotes: [],
+          venueNotes: [{ rule: 'ADVISORY', note: 'Mornings are busy.' }],
         },
       ],
     };
     const fetchMock = mockFetch(() => json(201, created));
     render(<NewRequestForm catalog={catalog} venue={venue} today="2026-10-24" initial={{}} />);
-    expect(screen.getByText('Ikeja Branch')).toBeTruthy();
-    expect(screen.queryByLabelText('City')).toBeNull();
-    const options = screen.getAllByRole('option').map((o) => o.textContent);
-    expect(options).not.toContain('Hold your place');
+    expect(screen.queryByLabelText('Type of place')).toBeNull();
+    expect(screen.queryByRole('radio', { name: /Hold your place/ })).toBeNull();
+    expect(screen.getByText('Hold your place.').closest('li')!.textContent).toContain(
+      'No line holding here.',
+    );
     const user = userEvent.setup();
-    await user.selectOptions(screen.getByLabelText('What do you need done?'), 'Submit documents');
+    await pickTask(user, /Submit documents/);
+    await next(user);
+    expect(screen.getByText('Ikeja Branch')).toBeTruthy();
+    expect(screen.getByText('Mornings are busy.')).toBeTruthy();
+    expect(screen.queryByLabelText('City')).toBeNull();
+    await user.click(screen.getByRole('checkbox'));
+    await next(user);
     await user.type(
       screen.getByLabelText('Describe the job'),
       'Submit my prepared documents please.',
     );
-    await user.click(screen.getByRole('checkbox'));
-    await user.click(screen.getByRole('button', { name: 'Post request' }));
+    await post(user);
     await waitFor(() => expect(push).toHaveBeenCalled());
     const body = lastBody(fetchMock);
     expect(body).toMatchObject({
@@ -208,12 +284,36 @@ describe('NewRequestForm', () => {
     expect(body).not.toHaveProperty('cityId');
   });
 
-  it('warns that contact details are not allowed and that nothing is charged', () => {
-    render(<NewRequestForm catalog={catalog} venue={null} today="2026-10-24" initial={{}} />);
+  it('warns about contact details and says, beside the final button, that nothing is paid or booked', async () => {
+    renderForm();
+    expect(screen.queryByRole('note')).toBeNull(); // not before it matters
+    await toPost(userEvent.setup());
     expect(
       screen.getByText(/Don’t include phone numbers, email addresses, links or ID numbers/),
     ).toBeTruthy();
-    expect(screen.getByText(/nothing is charged/i)).toBeTruthy();
+    const notice = screen.getByRole('note');
+    expect(notice.textContent).toContain(POSTING_NOTICE);
+    const submit = screen.getByRole('button', { name: 'Post request' });
+    expect(submit.getAttribute('aria-describedby')).toBe(notice.id);
+    expect(notice.compareDocumentPosition(submit) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});
+
+describe('limitation notices', () => {
+  it('use exactly the approved words', () => {
+    expect(POSTING_NOTICE).toBe(
+      'You’re not paying or booking yet. Your request will be shared with eligible assistants so they can send you quotes.',
+    );
+    expect(SELECTION_NOTICE).toBe(
+      'You’re selecting your preferred assistant, not making a payment or confirming a booking. Booking and payment aren’t available yet.',
+    );
+  });
+
+  it('never reads as a confirmation of payment or booking', () => {
+    for (const text of [POSTING_NOTICE, SELECTION_NOTICE]) {
+      expect(text).not.toMatch(/\b(paid|booked|confirmed|payment received|booking confirmed)\b/i);
+      expect(text).toMatch(/not (paying|making a payment)/i);
+    }
   });
 });
 
@@ -225,32 +325,121 @@ const quote = (over: Partial<OwnerQuote> = {}): OwnerQuote => ({
   message: null,
   createdAt: '2026-10-24T10:00:00.000Z',
   selectable: true,
-  assistant: { displayName: 'Ada O.', slug: 'ada-1', languages: [{ code: 'en', name: 'English' }] },
+  assistant: {
+    displayName: 'Ada O.',
+    slug: 'ada-1',
+    languages: [{ code: 'en', name: 'English' }],
+    profile: {
+      cities: ['Lagos'],
+      availability: {
+        windows: [{ dayOfWeek: 1, start: '08:00', end: '12:00' }],
+        disclaimer: 'Preferred working times only.',
+      },
+      verification: { email: true, identity: 'Manual review by Qyou' },
+      memberSince: '2026-03',
+    },
+  },
   ...over,
 });
 
+describe('QuoteCard', () => {
+  const card = (q: OwnerQuote, acceptingQuotes = true) =>
+    render(
+      <QuoteCard
+        quote={q}
+        requestId="r1"
+        taskName="Hold your place"
+        acceptingQuotes={acceptingQuotes}
+      />,
+    );
+
+  it('shows what a customer compares, from public profile data only, and invents nothing', () => {
+    const { container } = card(quote());
+    const text = container.textContent!;
+    for (const expected of [
+      'Ada O.',
+      '₦2,500.50',
+      'Hold your place',
+      'Lagos',
+      'English',
+      'Mon 08:00–12:00',
+      '(not a guarantee)',
+      'Email verified',
+      'Identity: Manual review by Qyou',
+      'Approved March 2026',
+    ])
+      expect(text).toContain(expected);
+    expect(text).not.toMatch(/rating|review(s)? from|stars?|jobs? completed|years of experience/i);
+    expect(screen.getByRole('button', { name: 'Choose Ada O.' })).toBeTruthy();
+  });
+
+  it('claims no checks and offers no choice when there is no public profile', () => {
+    const { container } = card(
+      quote({
+        selectable: false,
+        assistant: {
+          displayName: 'Ada O.',
+          slug: null,
+          languages: [{ code: 'en', name: 'English' }],
+          profile: null,
+        },
+      }),
+    );
+    expect(container.textContent).not.toMatch(/verified|identity|approved|serves/i);
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.queryByRole('link')).toBeNull();
+    expect(screen.getByText(/can’t take this job right now/)).toBeTruthy();
+  });
+
+  it('says the request takes no more decisions once it is closed', () => {
+    card(quote(), false);
+    expect(screen.getByText('This request is no longer accepting decisions.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Choose/ })).toBeNull();
+  });
+});
+
 describe('SelectQuoteButton', () => {
-  it('asks for confirmation, says nothing is charged, then posts the selection', async () => {
+  it('opens a labelled dialog with the notice before anything is sent, then posts the selection', async () => {
     const fetchMock = mockFetch(() => json(200, {}));
     render(<SelectQuoteButton requestId="r1" quote={quote()} />);
     const user = userEvent.setup();
-    await user.click(screen.getByRole('button', { name: /Accept this quote/ }));
+    await user.click(screen.getByRole('button', { name: 'Choose Ada O.' }));
     expect(fetchMock).not.toHaveBeenCalled(); // one click is not enough
-    expect(screen.getByText(/₦2,500\.50/)).toBeTruthy();
-    expect(screen.getByText(/Nothing is charged/)).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Yes, accept' }));
+    const dialog = screen.getByRole('dialog', { name: 'Choose Ada O.?' });
+    expect(dialog.textContent).toContain('₦2,500.50');
+    expect(screen.getByRole('note').textContent).toContain(SELECTION_NOTICE);
+    const confirm = screen.getByRole('button', { name: 'Yes, select this assistant' });
+    expect(confirm.getAttribute('aria-describedby')).toBe(screen.getByRole('note').id);
+    await user.click(confirm);
     await waitFor(() => expect(refresh).toHaveBeenCalled());
     expect(lastCall(fetchMock)[0]).toBe('/api/v1/service-requests/r1/quotes/q1/select');
     expect(lastCall(fetchMock)[1].method).toBe('POST');
   });
 
-  it('shows the API’s conflict message and returns to the first step', async () => {
+  it('“Not now” closes the dialog and sends nothing', async () => {
+    const fetchMock = mockFetch(() => json(200, {}));
+    render(<SelectQuoteButton requestId="r1" quote={quote()} />);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Choose Ada O.' }));
+    await user.click(screen.getByRole('button', { name: 'Not now' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('shows the API’s conflict message, blocks a retry, and refreshes the stale page on close', async () => {
     mockFetch(() => json(409, { message: 'A quote has already been accepted for this request' }));
     render(<SelectQuoteButton requestId="r1" quote={quote()} />);
     const user = userEvent.setup();
-    await user.click(screen.getByRole('button', { name: /Accept this quote/ }));
-    await user.click(screen.getByRole('button', { name: 'Yes, accept' }));
-    expect(await screen.findByRole('button', { name: /Accept this quote/ })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Choose Ada O.' }));
+    await user.click(screen.getByRole('button', { name: 'Yes, select this assistant' }));
+    expect(await screen.findByText(/already been accepted/)).toBeTruthy();
+    expect(
+      (screen.getByRole('button', { name: 'Yes, select this assistant' }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(true);
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+    expect(refresh).toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Choose Ada O.' })).toBeTruthy();
   });
 });
 

@@ -38,6 +38,16 @@ export interface OwnerQuote {
     displayName: string;
     slug: string | null;
     languages: { code: string; name: string }[];
+    /** Public profile details; only while the quote can still be chosen. */
+    profile: null | {
+      cities: string[];
+      availability: {
+        windows: { dayOfWeek: number; start: string; end: string }[];
+        disclaimer: string;
+      };
+      verification: { email: boolean; identity: string };
+      memberSince: string | null;
+    };
   };
 }
 
@@ -84,7 +94,7 @@ export const REQUEST_STATUS_COPY: Record<
   QUOTED: {
     label: 'Quotes received',
     tone: 'info',
-    hint: 'Compare the quotes below and accept one.',
+    hint: 'Compare the quotes below and choose one.',
   },
   QUOTE_ACCEPTED: {
     label: 'Quote accepted',

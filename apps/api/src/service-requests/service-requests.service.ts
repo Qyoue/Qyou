@@ -2,6 +2,7 @@ import { ConflictException, Injectable, NotFoundException } from '@nestjs/common
 import { AuditService } from '../audit/audit.service.js';
 import type { PublicUser, RequestContext } from '../auth/auth.types.js';
 import { AssistantEligibilityService } from '../assistants/assistant-eligibility.service.js';
+import { publicQuoteProfiles } from '../assistants/assistants-public.service.js';
 import { validationFailed } from '../common/http/validation-error.js';
 import { skipTake, toPage } from '../common/pagination.js';
 import { publicLocationWhere } from '../common/public-visibility.js';
@@ -203,6 +204,10 @@ export class ServiceRequestsService {
     if (!row) throw new NotFoundException('Request not found');
 
     const open = acceptsQuotes(row.status, row.expiresAt, now);
+    const profiles = await publicQuoteProfiles(
+      this.prisma,
+      open ? row.quotes.filter((q) => q.status === 'PENDING').map((q) => q.assistant.id) : [],
+    );
     const quotes = await Promise.all(
       row.quotes.map(async (quote) => {
         const selectable =
@@ -215,7 +220,7 @@ export class ServiceRequestsService {
               locationId: row.locationId,
             })
           ).allowed;
-        return toOwnerQuoteView(quote, selectable);
+        return toOwnerQuoteView(quote, selectable, profiles.get(quote.assistant.id) ?? null);
       }),
     );
     return { request: toRequestView(row, now), quotes };

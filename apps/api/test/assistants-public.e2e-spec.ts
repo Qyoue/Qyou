@@ -73,13 +73,19 @@ describe('Assistants: public profiles and the public/private boundary (e2e, real
       expect((await publicList()).body.total).toBe(0);
     });
 
-    it('hides an approved assistant whose phone is unverified, email unverified, account suspended or role removed', async () => {
-      const make = async (label: string) => approvedAssistant(ctx, api, admin, catalog, label);
-      const phone = await make('No Phone');
+    it('lists an approved assistant who has no phone data, and one with an unverified legacy number', async () => {
+      const bare = await approvedAssistant(ctx, api, admin, catalog, 'No Number');
+      const legacy = await approvedAssistant(ctx, api, admin, catalog, 'Old Number');
       await ownerPrisma().assistantPrivateDetails.update({
-        where: { profileId: phone.profileId },
-        data: { phoneVerifiedAt: null },
+        where: { profileId: legacy.profileId },
+        data: { phoneE164: '+2348031234567', phoneVerifiedAt: null },
       });
+      for (const a of [bare, legacy]) await publicGet(a.slug).expect(200);
+      expect((await publicList()).body.total).toBe(2);
+    });
+
+    it('hides an approved assistant whose email is unverified, account suspended or role removed', async () => {
+      const make = async (label: string) => approvedAssistant(ctx, api, admin, catalog, label);
       const email = await make('No Email');
       await ownerPrisma().user.update({
         where: { id: email.user.id },
@@ -95,7 +101,7 @@ describe('Assistants: public profiles and the public/private boundary (e2e, real
         where: { id: norole.user.id },
         data: { role: 'CUSTOMER' },
       });
-      for (const a of [phone, email, suspended, norole]) await publicGet(a.slug).expect(404);
+      for (const a of [email, suspended, norole]) await publicGet(a.slug).expect(404);
       expect((await publicList()).body.total).toBe(0);
     });
 
@@ -163,7 +169,6 @@ describe('Assistants: public profiles and the public/private boundary (e2e, real
       ]);
       expect(profile.verification).toEqual({
         email: true,
-        phone: true,
         identity: 'Manual review by Qyou',
       });
       expect(profile.memberSince).toMatch(/^\d{4}-\d{2}$/);
@@ -178,7 +183,12 @@ describe('Assistants: public profiles and the public/private boundary (e2e, real
       const a = await approvedAssistant(ctx, api, admin, catalog, 'Leak Check');
       await ownerPrisma().assistantPrivateDetails.update({
         where: { profileId: a.profileId },
-        data: { legalName: 'Zyxwvut Privatename' },
+        // Data left over from before D-057 must stay as private as it always was.
+        data: {
+          legalName: 'Zyxwvut Privatename',
+          phoneE164: '+2348037776655',
+          phoneVerifiedAt: new Date(),
+        },
       });
       const reason = 'INTERNAL-REASON-MARKER please keep private';
       await ownerPrisma().assistantProfile.update({
@@ -195,10 +205,8 @@ describe('Assistants: public profiles and the public/private boundary (e2e, real
       const forbidden = [
         'Zyxwvut',
         'Privatename', // legal name
-        a.phone,
-        a.phone.slice(1),
-        `+234${a.phone.slice(1)}`,
-        a.phone.slice(-7), // phone in any form
+        '8037776655',
+        '7776655', // the legacy number in any form
         email,
         email.split('@')[0]!, // email
         a.user.id,
@@ -255,8 +263,10 @@ describe('Assistants: public profiles and the public/private boundary (e2e, real
 
     it('does not reflect later private edits or admin notes, but does show allowed public edits', async () => {
       const a = await approvedAssistant(ctx, api, admin, catalog, 'Editable Person');
-      await api.put('/assistants/me/private', { phone: '08039998888' }, as(a.user)).expect(200); // makes them ineligible…
-      await publicGet(a.slug).expect(404); // …so they vanish until the new number is verified
+      await api
+        .put('/assistants/me/private', { legalName: 'Another Person' }, as(a.user))
+        .expect(409); // the legal name is locked after approval
+      await publicGet(a.slug).expect(200);
     });
   });
 

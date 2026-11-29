@@ -2,7 +2,6 @@ import type { ApplicationStatus } from '../generated/prisma/client.js';
 import {
   TRANSITIONS,
   allowedTransition,
-  canVerifyPhone,
   editScope,
   missingForSubmission,
   nextStatuses,
@@ -84,9 +83,6 @@ describe('application state machine', () => {
     expect(editScope('APPROVED')).toBe('limited');
     for (const status of ['SUBMITTED', 'UNDER_REVIEW', 'REJECTED', 'SUSPENDED'] as const)
       expect(editScope(status)).toBe('none');
-    expect(canVerifyPhone('UNDER_REVIEW')).toBe(true);
-    expect(canVerifyPhone('SUSPENDED')).toBe(false);
-    expect(canVerifyPhone('REJECTED')).toBe(false);
   });
 });
 
@@ -99,7 +95,6 @@ describe('missingForSubmission', () => {
     offerCount: 2,
     windowCount: 3,
     legalName: 'Ada Obi',
-    phone: '+2348031234567',
   };
 
   it('reports nothing for a complete profile', () => {
@@ -115,7 +110,6 @@ describe('missingForSubmission', () => {
       offerCount: 0,
       windowCount: 0,
       legalName: null,
-      phone: null,
     }).map((m) => m.key);
     expect(keys).toEqual([
       'displayName',
@@ -125,7 +119,6 @@ describe('missingForSubmission', () => {
       'tasks',
       'availability',
       'legalName',
-      'phone',
     ]);
   });
 });

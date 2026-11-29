@@ -7,7 +7,6 @@ const ok: EligibilityInput = {
   profile: {
     status: 'APPROVED',
     identityOutcome: 'PASSED',
-    phoneVerified: true,
     activeAreaCount: 1,
     effectiveOfferCount: 2,
   },
@@ -30,13 +29,23 @@ describe('decideEligibility', () => {
     ['wrong role', { ...ok, userRole: 'CUSTOMER' as const }, 'NOT_ASSISTANT_ROLE'],
     ['unverified email', { ...ok, emailVerified: false }, 'EMAIL_UNVERIFIED'],
     ['no application', { ...ok, profile: null }, 'NO_APPLICATION'],
-    ['unverified phone', withProfile({ phoneVerified: false }), 'PHONE_UNVERIFIED'],
     ['no service area', withProfile({ activeAreaCount: 0 }), 'NO_SERVICE_AREA'],
     ['no offered tasks', withProfile({ effectiveOfferCount: 0 }), 'NO_OFFERED_TASKS'],
   ])('denies %s', (_label, input, code) => {
     const result = decideEligibility(input);
     expect(result.eligibleForPaidJobs).toBe(false);
     expect(result.reasons.map((r) => r.code)).toContain(code);
+  });
+
+  it('does not know about phones: no input field and no reason code mentions one (D-057)', () => {
+    expect(Object.keys(ok.profile!).join()).not.toMatch(/phone/i);
+    const everyReason = decideEligibility({
+      userStatus: 'SUSPENDED',
+      userRole: 'CUSTOMER',
+      emailVerified: false,
+      profile: null,
+    }).reasons;
+    expect(JSON.stringify(everyReason)).not.toMatch(/phone|sms/i);
   });
 
   it.each([
@@ -69,7 +78,6 @@ describe('decideEligibility', () => {
       profile: {
         status: 'DRAFT',
         identityOutcome: 'PENDING',
-        phoneVerified: false,
         activeAreaCount: 0,
         effectiveOfferCount: 0,
       },
@@ -78,7 +86,6 @@ describe('decideEligibility', () => {
       'NOT_ASSISTANT_ROLE',
       'EMAIL_UNVERIFIED',
       'NOT_APPROVED',
-      'PHONE_UNVERIFIED',
       'IDENTITY_NOT_PASSED',
       'NO_SERVICE_AREA',
       'NO_OFFERED_TASKS',

@@ -307,17 +307,6 @@ describe('Assistant discovery: filters and eligibility equivalence (e2e, real Po
         { name: 'submitted', make: () => submitted(ctx, api, catalog, 'Submitted B.') },
         { name: 'draft', make: () => startApplication(api, 'Draft D.') },
         {
-          name: 'phone not verified',
-          make: async () => {
-            const a = await approved('Phone P.');
-            await db.assistantPrivateDetails.update({
-              where: { profileId: a.profileId },
-              data: { phoneVerifiedAt: null },
-            });
-            return a;
-          },
-        },
-        {
           name: 'identity failed',
           make: async () => {
             const a = await approved('Failed F.');
@@ -439,7 +428,7 @@ describe('Assistant discovery: filters and eligibility equivalence (e2e, real Po
           : [];
       for (const doc of [card, profile]) {
         const text = JSON.stringify(doc);
-        for (const secret of [a.user.email, a.user.id, a.phone, 'Adaeze'])
+        for (const secret of [a.user.email, a.user.id, 'Adaeze'])
           expect(text).not.toContain(secret);
         expect(keys(doc).filter((k) => forbiddenKeys.has(k))).toEqual([]);
         // No invented reputation data while nothing backs it.

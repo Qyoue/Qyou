@@ -1,6 +1,6 @@
 # Qyou — Progress
 
-_Last updated: 2026-10-27 (end of M1.8 session)._ The code is authoritative; if this file looks
+_Last updated: 2026-11-29 (end of the UI redesign, product-refinement Phases 3 and 4)._ The code is authoritative; if this file looks
 stale, verify against the repository and reconcile.
 
 ## Current state
@@ -9,6 +9,55 @@ stale, verify against the repository and reconcile.
 `6527dd8` (M1.4), `5d56a40` (M1.5 and M1.5.1 together: one commit, because their changes overlap in many files). The
 acceptance-review changes (error wording, extra writer-race tests, doc corrections) and all M1.8 work are uncommitted; nothing is pushed
 and CI has never run. Nothing tracked was deleted. No tracked file contains secrets; `.env` files remain git-ignored.
+
+## Product refinement, Phases 3 and 4: approved redesign (2026-11-29, uncommitted)
+
+- Implemented D-059 across home, discovery, profiles, request creation (three steps), quote comparison and confirmation,
+  application (steps, timeline, dashboard), assistant job pages, account/auth, admin, shared header/footer; phone menu
+  and bottom bar; loading, empty, error and retry states; evergreen tokens and self-hosted fonts; one read-only quote
+  API addition. Not included by owner decision: venue picker, quote sorting.
+- **Correction to Phase 1:** the "Become an assistant" screen still asked for "a verified Nigerian mobile number" (the
+  search had covered "phone"/"SMS", not "mobile", and no test visited that screen). Removed; a browser test now covers it.
+- Found by the new accessibility checks and fixed: sideways scrolling on the assistant list (long names) and the admin
+  table, two heading-level skips. Found on screenshots and fixed: a split "Post a request" header button, a two-column
+  squeeze in the request details panel. Empty assistant and place lists now offer "Post a request".
+
+| Final check (executed locally on `qyou_test`, build outputs and generated client deleted first) | Result                                                                           |
+| ----------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `pnpm check`                                                                                    | exit 0                                                                           |
+| API unit · web                                                                                  | 137 passed (19 files) · 156 passed (17 files)                                    |
+| API e2e                                                                                         | 559 passed (25 files; +2 for the quote-card data)                                |
+| Browser suite, two runs (`pnpm e2e:build`, `pnpm e2e`)                                          | 42 passed both times (includes axe, five widths, keyboard, CSP)                  |
+| `verify:headers` (port 3200) · `pnpm audit --prod`                                              | passed · no known vulnerabilities (full audit: 1 moderate, dev-only `minimatch`) |
+| Throwaway Postgres 17: 7 migrations, drift                                                      | applied, no difference (no schema change beyond comments)                        |
+| CI                                                                                              | **not run** for any of this work                                                 |
+
+Not done: screen-reader testing, real-device testing, browsers other than Chromium, visual regression tests. The lock
+mutation check was run in Phase 1 and not repeated (no lock code changed since). The phone-data deletion is still
+**not approved and not applied**.
+
+## Product refinement, Phase 1 (2026-11-29, uncommitted)
+
+PR #1446 merged the rebuild into `Qyou/Qyou` `main` (`afe1fc6`, 2026-11-28); **CI passed on that merge commit** (the first
+real run). Everything below is newer, local, uncommitted, and **has not run in CI**.
+
+- **D-058:** footer announcement and home status block removed; approved notices at request posting and quote
+  acceptance; booking-implying copy corrected.
+- **D-057:** phone/SMS requirements, routes, provider code, settings and tests removed; eligibility no longer reads phone
+  data. **No data or schema deleted** (deprecated, unused). Destructive cleanup proposed, tested on a throwaway database
+  only, **awaiting approval**.
+
+| Check (executed locally on `qyou_test`, after deleting build output and the generated client) | Result                                                                                              |
+| --------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `pnpm check`                                                                                  | exit 0                                                                                              |
+| API unit tests                                                                                | 137 passed (19 files; the phone/SMS specs were removed with the code)                               |
+| API e2e                                                                                       | 557 passed (25 files)                                                                               |
+| Web tests                                                                                     | 146 passed (17 files)                                                                               |
+| Browser suite (two runs)                                                                      | 28 passed both times                                                                                |
+| `verify:headers` (port 3200) · `pnpm audit --prod`                                            | passed · no known vulnerabilities                                                                   |
+| Throwaway Postgres 17: 7 migrations, drift check                                              | applied, no difference                                                                              |
+| Lock mutation check                                                                           | reader lock removed: 12/20 concurrency tests fail; writer lock weakened: 9/20 fail; restored: 20/20 |
+| CI                                                                                            | not run for these changes                                                                           |
 
 ## Dependency security update (2026-11-28)
 

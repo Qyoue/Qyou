@@ -228,10 +228,6 @@ describe('Quotes and quote selection (e2e, real PostgreSQL)', () => {
           as(carl.user),
         )
         .expect(200);
-      await api.post('/assistants/me/phone/code', {}, as(carl.user)).expect(200);
-      // (verify + approve through the shared helper path)
-      const carlCode = /code is (\d{6})/.exec(ctx.mail.sent.at(-1)!.text)![1]!;
-      await api.post('/assistants/me/phone/verify', { code: carlCode }, as(carl.user)).expect(200);
       await api.post('/assistants/me/submit', {}, as(carl.user)).expect(200);
       await move(api, admin, carl.profileId, 'UNDER_REVIEW').expect(200);
       await api
@@ -472,17 +468,66 @@ describe('Quotes and quote selection (e2e, real PostgreSQL)', () => {
         assistant: { displayName: 'Ada O.', slug: ada.slug },
       });
       const json = asJson(view.body);
+      // `verification.identity` is the public wording; the outcome, checks and evidence stay out.
       for (const secret of [
         ada.user.id,
         ada.user.email,
-        ada.phone,
+        ada.profileId,
         'Adaeze',
         'legalName',
         'phone',
-        'identity',
+        'identityOutcome',
+        'identityCheck',
+        'evidence',
+        'statusReason',
         'userId',
       ])
         expect(json).not.toContain(secret);
+    });
+
+    it('adds exactly the public profile details a card compares, identical to the public profile', async () => {
+      const id = await openRequest(api, alice, catalog);
+      await sendQuote(api, ada, id).expect(201);
+      const quote = (await api.get(`/service-requests/${id}`, as(alice)).expect(200)).body
+        .quotes[0];
+      const profile = (await api.get(`/assistants/${ada.slug}`, { origin: null }).expect(200)).body
+        .assistant;
+
+      expect(Object.keys(quote.assistant).toSorted()).toEqual([
+        'displayName',
+        'languages',
+        'profile',
+        'slug',
+      ]);
+      expect(quote.assistant.profile).toEqual({
+        cities: profile.serviceAreas.map((c: { name: string }) => c.name),
+        availability: profile.availability,
+        verification: profile.verification,
+        memberSince: profile.memberSince,
+      });
+    });
+
+    it('gives no profile details on history, closed requests or an assistant who is no longer public', async () => {
+      const id = await openRequest(api, alice, catalog);
+      const a = await sendQuote(api, ada, id).expect(201);
+      await sendQuote(api, bola, id).expect(201);
+      await move(api, admin, ada.profileId, 'SUSPENDED', 'Suspended while we investigate.').expect(
+        200,
+      );
+      const read = async () =>
+        (await api.get(`/service-requests/${id}`, as(alice)).expect(200)).body.quotes as {
+          id: string;
+          assistant: { displayName: string; profile: unknown; slug: string | null };
+        }[];
+      const open = await read();
+      expect(open.find((q) => q.id === a.body.quote.id)!.assistant).toMatchObject({
+        slug: null,
+        profile: null,
+      });
+      expect(open.find((q) => q.id !== a.body.quote.id)!.assistant.profile).not.toBeNull();
+
+      await cancelRequest(api, alice, id).expect(200);
+      for (const q of await read()) expect(q.assistant.profile).toBeNull();
     });
 
     it('marks a quote unselectable (and withholds the profile link) once its assistant is no longer eligible', async () => {

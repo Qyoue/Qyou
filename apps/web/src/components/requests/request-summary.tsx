@@ -10,7 +10,7 @@ const TONES = {
   info: 'bg-brand-50 text-brand-700',
   success: 'bg-success/10 text-success',
   error: 'bg-danger/10 text-danger',
-  neutral: 'bg-ink/5 text-ink-muted',
+  neutral: 'bg-canvas text-ink-muted',
 } as const;
 
 export function StatusPill({ status }: { status: RequestStatus }) {
@@ -25,9 +25,18 @@ export function StatusPill({ status }: { status: RequestStatus }) {
 }
 
 /** The facts of a request, shared by the owner's page and a matching assistant's page. No customer data. */
-export function RequestFacts({ request }: { request: RequestView }) {
+export function RequestFacts({
+  request,
+  stacked = false,
+}: {
+  request: RequestView;
+  /** One column from large screens up, for narrow side panels. */
+  stacked?: boolean;
+}) {
   return (
-    <dl className="grid gap-x-8 gap-y-4 text-sm sm:grid-cols-2">
+    <dl
+      className={`grid gap-x-8 gap-y-4 text-sm sm:grid-cols-2 ${stacked ? 'lg:grid-cols-1' : ''}`}
+    >
       <div>
         <dt className="font-semibold">Task</dt>
         <dd className="text-ink-muted">
@@ -56,12 +65,12 @@ export function RequestFacts({ request }: { request: RequestView }) {
           </dd>
         </div>
       ) : null}
-      <div className="sm:col-span-2">
+      <div className="sm:col-span-full">
         <dt className="font-semibold">Details</dt>
         <dd className="mt-1 whitespace-pre-line text-ink-muted">{request.description}</dd>
       </div>
       {request.constraints ? (
-        <div className="sm:col-span-2">
+        <div className="sm:col-span-full">
           <dt className="font-semibold">Constraints</dt>
           <dd className="mt-1 whitespace-pre-line text-ink-muted">{request.constraints}</dd>
         </div>
@@ -74,10 +83,10 @@ export function RequestRow({ request, href }: { request: RequestView; href: stri
   return (
     <Link
       href={href}
-      className="block rounded-card border border-line bg-surface p-5 shadow-card transition hover:-translate-y-0.5 hover:shadow-lg"
+      className="block rounded-card border border-line bg-surface p-5 shadow-card hover:border-brand-600"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-lg font-semibold tracking-tight">{request.task.name}</h3>
+        <h2 className="font-sans text-lg font-bold">{request.task.name}</h2>
         <StatusPill status={request.status} />
       </div>
       <p className="mt-1 text-sm text-ink-muted">

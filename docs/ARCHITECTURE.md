@@ -324,45 +324,43 @@ duplicates → exactly one winner); CHECK constraints and `NULLS NOT DISTINCT` e
 An assistant is a user with an `AssistantProfile`. The **role invariant** is: a user has role `ASSISTANT`
 **if and only if** their application is `APPROVED`. The role is granted/revoked only by the existing role
 service (`AdminUsersService`), inside the same transaction as the status change — a complete profile, a
-verified phone or a passed identity check never grants anything by themselves.
+verified email or a passed identity check never grants anything by themselves.
 
 ```
-User 1──0..1 AssistantProfile 1──1 AssistantPrivateDetails   (legal name, phone — PRIVATE)
+User 1──0..1 AssistantProfile 1──1 AssistantPrivateDetails   (legal name — PRIVATE)
                     │  1──* AssistantServiceArea ──* City
                     │  1──* AssistantTaskOffer ──* EligibleTask      (never NOT_DELEGABLE; trigger-enforced)
                     │  1──* AssistantAvailabilityWindow              (a declaration, not a guarantee)
-                    │  1──* IdentityCheck                            (outcomes only — never documents)
-                    └  1──* PhoneVerificationToken                   (HMAC of a 6-digit code)
+                    └  1──* IdentityCheck                            (outcomes only — never documents)
 ```
 
 **Public vs private.** `AssistantProfile` holds only intentionally public fields (display name, slug, bio,
-languages, status). Everything private lives in `AssistantPrivateDetails` (legal name, phone) and is returned
-only to the owner and to administrators reviewing the application (phone masked in lists; every admin read of
+languages, status). Everything private lives in `AssistantPrivateDetails` (legal name) and is returned
+only to the owner and to administrators reviewing the application (not in lists; every admin read of
 the private fields is audited). Public endpoints select from an explicit allow-list of fields and never join
 the private table, the user's email, or the user id.
 
 **Application state machine** (`ApplicationStatus`; anything else is 409):
 
-| From                | To                               | Who       | Requirements                                                                                                                  |
-| ------------------- | -------------------------------- | --------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `DRAFT`             | `SUBMITTED`                      | assistant | email verified; basics, ≥1 city, ≥1 task, ≥1 availability window, legal name + phone present                                  |
-| `CHANGES_REQUESTED` | `SUBMITTED`                      | assistant | same as above                                                                                                                 |
-| `SUBMITTED`         | `UNDER_REVIEW`                   | admin     | —                                                                                                                             |
-| `UNDER_REVIEW`      | `CHANGES_REQUESTED` / `REJECTED` | admin     | reason ≥ 10 chars                                                                                                             |
-| `UNDER_REVIEW`      | `APPROVED`                       | admin     | reason; email verified; **phone verified; latest identity outcome `PASSED`**; profile complete; grants `ASSISTANT` atomically |
-| `REJECTED`          | `UNDER_REVIEW`                   | admin     | reason (reconsideration)                                                                                                      |
-| `APPROVED`          | `SUSPENDED`                      | admin     | reason; revokes `ASSISTANT` atomically                                                                                        |
-| `SUSPENDED`         | `APPROVED`                       | admin     | reason; all approval requirements re-checked; re-grants role                                                                  |
-| `SUSPENDED`         | `REJECTED`                       | admin     | reason                                                                                                                        |
+| From                | To                               | Who       | Requirements                                                                                                  |
+| ------------------- | -------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------- |
+| `DRAFT`             | `SUBMITTED`                      | assistant | email verified; basics, ≥1 city, ≥1 task, ≥1 availability window, legal name present                          |
+| `CHANGES_REQUESTED` | `SUBMITTED`                      | assistant | same as above                                                                                                 |
+| `SUBMITTED`         | `UNDER_REVIEW`                   | admin     | —                                                                                                             |
+| `UNDER_REVIEW`      | `CHANGES_REQUESTED` / `REJECTED` | admin     | reason ≥ 10 chars                                                                                             |
+| `UNDER_REVIEW`      | `APPROVED`                       | admin     | reason; email verified; **latest identity outcome `PASSED`**; profile complete; grants `ASSISTANT` atomically |
+| `REJECTED`          | `UNDER_REVIEW`                   | admin     | reason (reconsideration)                                                                                      |
+| `APPROVED`          | `SUSPENDED`                      | admin     | reason; revokes `ASSISTANT` atomically                                                                        |
+| `SUSPENDED`         | `APPROVED`                       | admin     | reason; all approval requirements re-checked; re-grants role                                                  |
+| `SUSPENDED`         | `REJECTED`                       | admin     | reason                                                                                                        |
 
 An admin can never act on their own application. Editing: `DRAFT`/`CHANGES_REQUESTED` everything; `APPROVED`
-bio, languages, availability, service areas and offers (display name and legal name locked; changing the phone
-clears its verification and makes the assistant ineligible until re-verified); `SUBMITTED`, `UNDER_REVIEW`,
+bio, languages, availability, service areas and offers (display name and legal name locked); `SUBMITTED`, `UNDER_REVIEW`,
 `REJECTED`, `SUSPENDED` read-only (409), so a review cannot race with edits.
 
 **Eligibility for paid work** (`AssistantEligibilityService`, the only definition, also a global
 `@RequireAssistantEligibility()` guard for future "accept job" routes): user `ACTIVE` ∧ role `ASSISTANT` ∧
-email verified ∧ application `APPROVED` ∧ phone verified ∧ latest identity outcome `PASSED` ∧ ≥1 area ∧ ≥1
+email verified ∧ application `APPROVED` ∧ latest identity outcome `PASSED` ∧ ≥1 area ∧ ≥1
 offered task. Each failed condition is reported as a reason. A venue-level check (`canServeTask`) reuses
 `applyVenueRestrictions`, so a task that is non-delegable _at a venue_ cannot be accepted there.
 
@@ -377,21 +375,20 @@ checkedBy, checkedAt)`. Documents, selfies and ID numbers are **never** uploaded
 or the application (no storage exists). The reviewer performs the check out-of-band (e.g. a recorded video
 call or in-person check run by Qyou staff under a documented procedure) and records the result plus an opaque
 `evidenceRef` pointing to where the evidence is held. The API rejects `notes`/`evidenceRef` that look like
-identifiers (≥ 9 consecutive digits ⇒ NIN/BVN/card/phone-like). The UI labels the outcome "Manual review"; it
+identifiers (≥ 9 consecutive digits ⇒ NIN/BVN/card/contact-number-like). The UI labels the outcome "Manual review"; it
 never says "verified by a provider". Limitations: there is no automated liveness/document authentication, the
 quality of the check depends on the human procedure, and `evidenceRef` is only as trustworthy as the
 off-system store it points to.
 
-**Phone verification.** `SmsService` is an interface. `SMS_PROVIDER=dev` (non-production only) delivers the
-"SMS" as an email to Mailpit, clearly labelled as simulated; `SMS_PROVIDER=none` (the production default)
-makes the endpoints answer **503 and create no code** — it never pretends to have sent anything. Codes are 6
-digits from a CSPRNG, expire in 10 minutes, are single-use, limited to 5 attempts, and stored only as
-`HMAC-SHA256(pepper, tokenId|phone|code)` (a plain hash of a 10⁶ space is reversible). Rate limits: 60 s cooldown,
-5 sends/hour per user, 3/hour per phone number, 20/hour per IP; 10 verify attempts / 15 min per user. A verified
-phone can belong to only one assistant (partial unique index). Only Nigerian numbers (`+234` + 10 digits) are
-accepted at launch. Per-IP caps sit on top: 20 code requests/hour, 30 verification attempts/15 min, 10 applications started/hour.
+**Verification is email only (D-057).** There is no phone number, SMS code or SMS provider anywhere in the product.
+Email ownership is proven by the single-use link (M1.2); identity is the separate manual review above. The columns
+`assistant_private_details.phoneE164` / `phoneVerifiedAt` and the table `phone_verification_tokens` still exist, are
+**deprecated and unused** (nullable, so they block nobody), and are dropped only if the owner approves
+`docs/proposals/drop-phone-data.md`. One control went with SMS: a verified number could belong to only one assistant,
+which limited one person running several assistant profiles. Nothing replaces it; manual identity review is the only
+check against that, and it does not detect duplicates automatically. Per-IP cap: 10 applications started/hour.
 
-**Admin workflow.** `GET /admin/assistants` (status filter, paginated, phone masked), `GET /admin/assistants/:id`
+**Admin workflow.** `GET /admin/assistants` (status filter, paginated, no private fields), `GET /admin/assistants/:id`
 (private details visible, audited), `POST …/identity-checks`, `POST …/transitions {to, reason}`; web pages
 `/admin/assistants` and `/admin/assistants/[id]`. Every decision stores the reason (shown to the assistant) and
 an audit row (`admin.assistant.<status>`; `admin.assistant.identity_check_recorded`;
@@ -399,16 +396,15 @@ an audit row (`admin.assistant.<status>`; `admin.assistant.identity_check_record
 
 **API surface (all under `/api/v1`).**
 
-| Endpoint                                                                        | Access                          | Purpose                                                                   |
-| ------------------------------------------------------------------------------- | ------------------------------- | ------------------------------------------------------------------------- |
-| `GET /assistants`, `GET /assistants/:slug`                                      | public, 60 s success-only cache | Eligible assistants only; allow-listed public fields                      |
-| `GET /assistants/me`, `GET /assistants/me/eligibility`                          | session, verified email         | Dashboard, checklist, status + reason, eligibility reasons                |
-| `POST /assistants/me`                                                           | session, verified email         | Start an application (draft)                                              |
-| `PATCH /assistants/me`, `PUT …/services`, `PUT …/availability`, `PUT …/private` | owner, edit scope permitting    | Public profile, offered tasks + cities, preferred times, legal name/phone |
-| `POST …/phone/code`, `POST …/phone/verify`                                      | owner                           | Phone ownership (D-040)                                                   |
-| `POST …/submit`                                                                 | owner                           | DRAFT/CHANGES_REQUESTED → SUBMITTED                                       |
-| `GET /admin/assistants`, `GET /admin/assistants/:id`                            | `@AdminOnly`                    | Queue (masked phone); detail (audited private read)                       |
-| `POST /admin/assistants/:id/identity-checks`, `…/transitions`                   | `@AdminOnly`, CSRF              | Record outcome; decisions with reasons                                    |
+| Endpoint                                                                        | Access                          | Purpose                                                             |
+| ------------------------------------------------------------------------------- | ------------------------------- | ------------------------------------------------------------------- |
+| `GET /assistants`, `GET /assistants/:slug`                                      | public, 60 s success-only cache | Eligible assistants only; allow-listed public fields                |
+| `GET /assistants/me`, `GET /assistants/me/eligibility`                          | session, verified email         | Dashboard, checklist, status + reason, eligibility reasons          |
+| `POST /assistants/me`                                                           | session, verified email         | Start an application (draft)                                        |
+| `PATCH /assistants/me`, `PUT …/services`, `PUT …/availability`, `PUT …/private` | owner, edit scope permitting    | Public profile, offered tasks + cities, preferred times, legal name |
+| `POST …/submit`                                                                 | owner                           | DRAFT/CHANGES_REQUESTED → SUBMITTED                                 |
+| `GET /admin/assistants`, `GET /admin/assistants/:id`                            | `@AdminOnly`                    | Queue (no private fields); detail (audited private read)            |
+| `POST /admin/assistants/:id/identity-checks`, `…/transitions`                   | `@AdminOnly`, CSRF              | Record outcome; decisions with reasons                              |
 
 There is deliberately **no endpoint that grants `ASSISTANT` outside `…/transitions`**, and no endpoint accepts a
 status or role in a request body (strict schemas reject unknown keys; covered by tests).
@@ -416,20 +412,17 @@ status or role in a request body (strict schemas reject unknown keys; covered by
 **Security assumptions (M1.4).** (1) A compromised administrator account can approve anyone: approval is
 audited and requires a verified-email admin, but there is no dual control yet. (2) The manual identity review is
 only as good as the human procedure and the off-system evidence store; Qyou cannot detect forged documents.
-(3) SMS OTP proves control of a number at one moment, not identity; SIM-swap/number-recycling are unmitigated.
-(4) Private details are protected by access control + audit, not encryption at rest. (5) The `DevSmsService`
-output in Mailpit is a development convenience and is not evidence that any SMS was delivered; production
-refuses to start with `SMS_PROVIDER=dev` and returns 503 with `none`.
+(3) Email verification proves control of a mailbox, not identity or uniqueness (see D-057).
+(4) Private details are protected by access control + audit, not encryption at rest.
 
-**Tests.** Unit: state machine, eligibility decision, availability validation, phone normalisation/masking,
-code hashing, identifier tripwire, SMS services, env validation, guard order. E2E (real PostgreSQL, runtime
-role): onboarding (public/private split, edit scopes, validation, non-delegable rejection, trigger),
-phone (expiry, single use, attempts, cooldown and rate limits, uniqueness, fail-closed provider), admin (every
-endpoint × every role, transitions incl. invalid ones, blockers, role granted/revoked atomically, audit rows,
-self-review forbidden, no role-granting by any other route), public (allow-list, hidden when not
-eligible), eligibility (suspended/unapproved/unverified, venue restrictions).
+**Tests.** Unit: state machine, eligibility decision, availability validation, identifier tripwire, env validation (no
+SMS settings), guard order. E2E (real PostgreSQL, runtime role): onboarding (public/private split, edit scopes,
+validation, no phone field or SMS route, non-delegable rejection, trigger), admin (every endpoint × every role,
+transitions incl. invalid ones, blockers, role granted/revoked atomically, audit rows, self-review forbidden, no
+role-granting by any other route), public (allow-list, legacy phone data never exposed, hidden when not eligible),
+eligibility (suspended/unapproved/unverified, no phone needed, leftover data ignored, venue restrictions).
 
-**Known limitations (documented, not hidden):** legal name and phone are stored unencrypted in a separate
+**Known limitations (documented, not hidden):** the legal name (and any leftover phone data) is stored unencrypted in a separate
 table (column-level encryption / KMS is Phase 6); no profile photo (no storage); post-approval edits to bio go
 live without moderation; the same admin may record an identity check and approve (dual control is recommended
 and recorded as a launch gate); retention/deletion of private details after rejection is not yet automated.
@@ -500,7 +493,7 @@ quotes per request).
 
 Assistants never see the customer's name, email or any contact data. The description is visible only to matching,
 eligible assistants and the owner; it is never in a public response, an audit row or a log. Descriptions that contain
-an email address or a 9+ digit run (phone/ID-like) are rejected so contact details are not exchanged around Qyou.
+an email address or a 9+ digit run (phone-number or ID-like) are rejected so contact details are not exchanged around Qyou.
 
 **Concurrency.** Every state-changing request/quote operation runs in one transaction that first takes
 `SELECT … FROM service_requests WHERE id = $1 FOR UPDATE`, then re-reads status, expiry and quotes, then writes.
@@ -586,21 +579,21 @@ re-check at booking.)_
 column is a placeholder, not a decision); booking entity and the payment-driven part of the state machine;
 background expiry; reopening; editing requests/quotes; directed requests; messaging and notifications (assistants poll
 their feed; emails need the outbox, D-020); ratings (none exist); geo-distance matching; dual-admin approval;
-private-data retention and encryption; real SMS and identity providers.
+private-data retention and encryption; a real identity provider.
 
 ### Marketplace hardening and browser tests (M1.5.1)
 
 **Eligibility concurrency protocol (D-052).** Quote submission and selection decide eligibility from many rows, so the
 request lock alone cannot make the decision safe. Records and modes:
 
-| Who                                                                                                                                                          | Lock (in this order)                                                                                     | Mode                |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- | ------------------- |
-| `submitQuote`, `selectQuote` (readers)                                                                                                                       | 1. `service_requests` row                                                                                | `FOR UPDATE`        |
-|                                                                                                                                                              | 2. `eligible_tasks` + `service_categories` (task of the request), `cities`, `service_locations` (if any) | `FOR SHARE`         |
-|                                                                                                                                                              | 3. `users` row of the assistant                                                                          | `FOR SHARE`         |
-| Assistant-scoped writers: admin transition (approve/reject/suspend), identity outcome, role assignment, `setServices`, `setPrivateDetails` (phone), `submit` | `users` row of the assistant — **first statement** of the transaction                                    | `FOR NO KEY UPDATE` |
-| Venue restriction add/remove                                                                                                                                 | `service_locations` row                                                                                  | `FOR NO KEY UPDATE` |
-| City / task / category / venue updates                                                                                                                       | the row itself (the `UPDATE` takes it)                                                                   | implicit            |
+| Who                                                                                                                                                                                              | Lock (in this order)                                                                                     | Mode                |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- | ------------------- |
+| `submitQuote`, `selectQuote` (readers)                                                                                                                                                           | 1. `service_requests` row                                                                                | `FOR UPDATE`        |
+|                                                                                                                                                                                                  | 2. `eligible_tasks` + `service_categories` (task of the request), `cities`, `service_locations` (if any) | `FOR SHARE`         |
+|                                                                                                                                                                                                  | 3. `users` row of the assistant                                                                          | `FOR SHARE`         |
+| Assistant-scoped writers: admin transition (approve/reject/suspend), identity outcome, role assignment, `setServices`, `setPrivateDetails` (legal name; locked for consistency, D-057), `submit` | `users` row of the assistant — **first statement** of the transaction                                    | `FOR NO KEY UPDATE` |
+| Venue restriction add/remove                                                                                                                                                                     | `service_locations` row                                                                                  | `FOR NO KEY UPDATE` |
+| City / task / category / venue updates                                                                                                                                                           | the row itself (the `UPDATE` takes it)                                                                   | implicit            |
 
 Helpers: `apps/api/src/assistants/eligibility-locks.ts` (`lockForEligibilityDecision`, `lockAssistantForChange`,
 `lockVenueForChange`). Transactions use PostgreSQL's default `READ COMMITTED`: each statement sees everything committed
@@ -610,12 +603,12 @@ assistant or catalog row is ordered. Deadlocks: every transaction takes locks in
 holds at most one lock before writing, so there is no cycle and no retry logic. `lock_timeout` is not set (waits are
 short: one transaction). **Guarantee:** a quote is never submitted, and never accepted, on an eligibility state that a
 change committed before the decision commits has invalidated. A change that arrives during the decision waits and then
-commits after it (accepted-then-suspended is a legal order; booking re-checks). Granting changes (email/phone
+commits after it (accepted-then-suspended is a legal order; booking re-checks). The only granting change (email
 verification) take no lock because a stale "ineligible" is the safe direction. Not covered: eligibility changes made by
 raw SQL that bypass the application writers (the database trigger only checks `APPROVED` at quote insert).
 Tests (`test/eligibility-concurrency.e2e-spec.ts`, 20) hold an owner-role transaction open with one side's lock and
 uncommitted change, start the other side through the real HTTP API, wait until PostgreSQL reports it blocked on a lock,
-release, and assert both the response and the persisted rows — for suspension, offers, phone revocation, closed city,
+release, and assert both the response and the persisted rows — for suspension, offers, a dropped service area, closed city,
 deactivated task and venue prohibition against both submit and select, and for each writer against an in-flight
 decision; the acceptance review added the role endpoint, identity outcome, submit, task, category and venue-status writers. Disabling the assistant `FOR SHARE` makes 9 of the first 14 fail, and making the writer helper take `FOR SHARE` instead of `FOR NO KEY UPDATE` also makes 9 fail (both mutation-checked and restored). Audit (acceptance review): every writer of an eligibility input was traced; `phone-verification`, email verification, password reset/change and `updateProfile`/`setAvailability` do not revoke eligibility and take no lock by design.
 
@@ -658,13 +651,37 @@ has no status-specific branch. Tests: `registration-privacy.e2e-spec.ts` (17, re
 `register-form.test.tsx` (5) and the Playwright spec `registration.spec.ts` (4). Mutation-checked: making the existing-
 address path throw 409 again fails 11 of the 17 API tests. Limitations are listed in D-056.
 
+### Where limitations are explained (D-058)
+
+There is no site-wide development banner. Two notices, whose exact words live in
+`apps/web/src/components/requests/limitation-notice.tsx`, appear where a decision is made: next to **Post request**
+(also the button's accessible description) and, for quotes, above the list while one can be accepted and again in the
+confirmation step before **Yes, accept**. The accepted-request page and the assistant's accepted-quote page keep their
+statements that nothing was charged or booked. `notices-and-onboarding.spec.ts` checks presence and absence.
+
+### Web UI system (D-059)
+
+Tokens live in `apps/web/src/app/globals.css` (`brand-*` evergreen, `accent` marigold for the current step and avatars
+only, `control` for input borders at 3.4:1, `warning`/`danger`/`focus`). Shared pieces: `components/ui/` (button,
+field, text field, alert, avatar, step progress, confirm dialog on native `<dialog>`, skeleton), `components/nav/`
+(current-page links, phone menu; signed-in phones get a bottom bar), `components/catalog/states.tsx` (empty states
+that say what to do next; unavailable state with retry), `app/error.tsx`. `RequestForm` is three client-side steps and
+sends nothing until **Post request**; API field errors jump to their step. The application shows one part at a time
+while drafting (`/assistant?step=…`, one save per part through the unchanged endpoints), a review timeline once
+submitted (no estimates, no promised contact method) and the editable dashboard after approval. Loading screens: see
+D-059 for why they are only on never-404 routes. Accessibility checks: `apps/e2e/tests/zz-accessibility.spec.ts`
+(axe WCAG 2.2 A/AA at 375 and 1280 px on public, customer, assistant, applicant and admin pages; no sideways scroll at
+320, 375, 768, 1024, 1280; skip link, phone menu, dialog focus, reduced motion, CSP). It runs **last** because it
+visits the public assistant list, which the web caches for 60 s. Automated checks do not replace screen-reader testing,
+which has not been done.
+
 ## Planned backend modules (design intent)
 
 `auth · users · assistants · verification · service-categories · service-locations ·
 service-requests · matching · bookings · tracking · messaging · payments · reviews · disputes ·
 notifications · favorites · wait-reports · virtual-queues · businesses · admin`
 
-Implemented so far: `auth`, `authz`, `admin`, `assistants` (profiles, onboarding, phone + identity verification workflow), `service-requests` (requests, quotes, selection), `service-categories`, `service-locations`, `seed` (with
+Implemented so far: `auth`, `authz`, `admin`, `assistants` (profiles, onboarding, manual identity review), `service-requests` (requests, quotes, selection), `service-categories`, `service-locations`, `seed` (with
 `audit`, `mail`, rate limiting as shared infrastructure) and `health`. Rules: one module per cohesive responsibility, not per noun; modules depend on each other through
 exported services only; no circular dependencies; business rules live in domain services (not
 controllers); create modules when their phase starts, not before. `rewards` (Stellar) is
@@ -722,7 +739,7 @@ idempotency keys.
   signature-verified and idempotent; reconcile states, never trust the frontend success page.
 - Location: minimal necessary; no background tracking without an explicit user-controlled
   permission; share assistant location with the customer only during an active booking.
-- Personal data: collect the minimum; verification **documents are not stored at all** (D-039); legal name/phone are access-controlled and audited but not yet encrypted at rest (D-043).
+- Personal data: collect the minimum; verification **documents are not stored at all** (D-039); the legal name is access-controlled and audited but not yet encrypted at rest (D-043).
 - Web headers (implemented on API): Helmet defaults; CORS limited to `CORS_ORIGINS`.
 
 ## Payments (design intent)

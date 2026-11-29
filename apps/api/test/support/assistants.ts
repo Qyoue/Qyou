@@ -4,19 +4,13 @@ import { client, createUser, ownerPrisma, type TestContext, type TestUser } from
 type Api = ReturnType<typeof client>;
 const as = (user: { token: string }) => ({ token: user.token });
 
-let phoneCounter = 0;
-/** A unique, valid Nigerian mobile number. */
-export function uniquePhone(): string {
-  phoneCounter += 1;
-  return `0803${String(Date.now() % 1_000_000)
-    .padStart(6, '0')
-    .slice(-3)}${String(phoneCounter).padStart(4, '0')}`.slice(0, 11);
-}
+let catalogCounter = 0;
 
 /** City + category + three tasks (one of each eligibility) — the minimum catalog an assistant needs. */
 export async function makeCatalog() {
+  catalogCounter += 1;
   const city = await makeCity({
-    slug: `lagos-${phoneCounter}-${Date.now().toString(36)}`,
+    slug: `lagos-${catalogCounter}-${Date.now().toString(36)}`,
     name: `Lagos ${Date.now().toString(36)}`,
     state: `Lagos ${Math.random()}`,
   });
@@ -48,7 +42,6 @@ export interface Applicant {
   user: TestUser;
   profileId: string;
   slug: string;
-  phone: string;
 }
 
 /** A verified customer who has started an application (DRAFT). */
@@ -58,17 +51,16 @@ export async function startApplication(api: Api, displayName = 'Ada O.'): Promis
   const profile = await ownerPrisma().assistantProfile.findUniqueOrThrow({
     where: { userId: user.id },
   });
-  return { user, profileId: profile.id, slug: res.body.profile.slug, phone: '' };
+  return { user, profileId: profile.id, slug: res.body.profile.slug };
 }
 
-/** Fills every onboarding section except phone verification. */
+/** Fills every onboarding section an application needs before it can be submitted. */
 export async function completeProfile(
   api: Api,
   applicant: Applicant,
   catalog: Catalog,
-  over: { phone?: string; legalName?: string } = {},
+  over: { legalName?: string } = {},
 ) {
-  const phone = over.phone ?? uniquePhone();
   const token = as(applicant.user);
   await api
     .patch(
@@ -97,31 +89,11 @@ export async function completeProfile(
     )
     .expect(200);
   await api
-    .put('/assistants/me/private', { legalName: over.legalName ?? 'Adaeze Obi', phone }, token)
+    .put('/assistants/me/private', { legalName: over.legalName ?? 'Adaeze Obi' }, token)
     .expect(200);
-  applicant.phone = phone;
 }
 
-/** Requests a code and reads it from the simulated-SMS email, exactly as a developer would from Mailpit. */
-export async function requestPhoneCode(
-  ctx: TestContext,
-  api: Api,
-  applicant: Applicant,
-): Promise<string> {
-  const before = ctx.mail.sent.length;
-  await api.post('/assistants/me/phone/code', {}, as(applicant.user)).expect(200);
-  const mail = ctx.mail.sent.slice(before).find((m) => /SIMULATED SMS/.test(m.subject));
-  const code = mail ? /code is (\d{6})/.exec(mail.text)?.[1] : undefined;
-  if (!code) throw new Error('No simulated SMS captured');
-  return code;
-}
-
-export async function verifyPhone(ctx: TestContext, api: Api, applicant: Applicant): Promise<void> {
-  const code = await requestPhoneCode(ctx, api, applicant);
-  await api.post('/assistants/me/phone/verify', { code }, as(applicant.user)).expect(200);
-}
-
-/** DRAFT → SUBMITTED with a complete profile and a verified phone. */
+/** DRAFT → SUBMITTED with a complete profile. */
 export async function submitted(
   ctx: TestContext,
   api: Api,
@@ -130,7 +102,6 @@ export async function submitted(
 ): Promise<Applicant> {
   const applicant = await startApplication(api, displayName);
   await completeProfile(api, applicant, catalog);
-  await verifyPhone(ctx, api, applicant);
   await api.post('/assistants/me/submit', {}, as(applicant.user)).expect(200);
   return applicant;
 }

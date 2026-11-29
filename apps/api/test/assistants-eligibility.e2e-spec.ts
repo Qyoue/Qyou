@@ -5,10 +5,8 @@ import {
   completeProfile,
   makeCatalog,
   move,
-  requestPhoneCode,
   startApplication,
   submitted,
-  uniquePhone,
   type Catalog,
 } from './support/assistants.js';
 import { makeLocation } from './support/reference.js';
@@ -82,7 +80,7 @@ describe('Assistants: eligibility for paid jobs (e2e, real PostgreSQL)', () => {
       'REJECTED',
       'SUSPENDED',
     ] as const)(
-      'refuses an application that is %s — even with a verified phone, passed identity and the ASSISTANT role',
+      'refuses an application that is %s — even with passed identity and the ASSISTANT role',
       async (status) => {
         const a = await approvedAssistant(ctx, api, admin, catalog);
         // Worst case: everything else is perfect and the role is (wrongly) still ASSISTANT.
@@ -97,15 +95,6 @@ describe('Assistants: eligibility for paid jobs (e2e, real PostgreSQL)', () => {
     );
 
     it.each([
-      [
-        'unverified phone',
-        async (a: { profileId: string }) =>
-          ownerPrisma().assistantPrivateDetails.update({
-            where: { profileId: a.profileId },
-            data: { phoneVerifiedAt: null },
-          }),
-        'PHONE_UNVERIFIED',
-      ],
       [
         'failed identity',
         async (a: { profileId: string }) =>
@@ -194,7 +183,6 @@ describe('Assistants: eligibility for paid jobs (e2e, real PostgreSQL)', () => {
       expect(reasonsOf(body)).toEqual([
         'NOT_ASSISTANT_ROLE',
         'NOT_APPROVED',
-        'PHONE_UNVERIFIED',
         'IDENTITY_NOT_PASSED',
         'NO_SERVICE_AREA',
         'NO_OFFERED_TASKS',
@@ -251,15 +239,25 @@ describe('Assistants: eligibility for paid jobs (e2e, real PostgreSQL)', () => {
       await api.patch('/assistants/me', { displayName: 'Fixed Name' }, as(a.user)).expect(200); // unchanged value is fine
     });
 
-    it('changing the phone number makes the assistant INELIGIBLE until the new number is verified', async () => {
+    it('an approved assistant with no phone data at all is eligible (D-057)', async () => {
       const a = await approvedAssistant(ctx, api, admin, catalog);
-      expect((await api.get('/probe/paid-job', as(a.user))).status).toBe(200);
-      await api.put('/assistants/me/private', { phone: uniquePhone() }, as(a.user)).expect(200);
-      const res = await api.get('/probe/paid-job', as(a.user)).expect(403);
-      expect(reasonsOf(res.body)).toEqual(['PHONE_UNVERIFIED']);
-      await ctx.limiter.reset();
-      const code = await requestPhoneCode(ctx, api, a);
-      await api.post('/assistants/me/phone/verify', { code }, as(a.user)).expect(200);
+      expect(
+        await ownerPrisma().assistantPrivateDetails.findUniqueOrThrow({
+          where: { profileId: a.profileId },
+        }),
+      ).toMatchObject({ phoneE164: null, phoneVerifiedAt: null });
+      await api.get('/probe/paid-job', as(a.user)).expect(200);
+    });
+
+    it.each([
+      ['an unverified legacy number', { phoneE164: '+2348031234567', phoneVerifiedAt: null }],
+      ['a verified legacy number', { phoneE164: '+2348031234567', phoneVerifiedAt: new Date() }],
+    ])('leftover data from before D-057 (%s) changes nothing', async (_label, data) => {
+      const a = await approvedAssistant(ctx, api, admin, catalog);
+      await ownerPrisma().assistantPrivateDetails.update({
+        where: { profileId: a.profileId },
+        data,
+      });
       await api.get('/probe/paid-job', as(a.user)).expect(200);
     });
 

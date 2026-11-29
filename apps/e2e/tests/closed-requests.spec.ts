@@ -13,7 +13,7 @@ import {
   type Catalog,
 } from '../src/fixtures.js';
 import { getCatalog } from '../src/state.js';
-import { apiThroughWeb, loginViaUi } from '../src/ui.js';
+import { apiThroughWeb, loginViaUi, chooseQuote } from '../src/ui.js';
 
 test.describe('closed, cancelled and expired requests', () => {
   let catalog: Catalog;
@@ -92,8 +92,7 @@ test.describe('closed, cancelled and expired requests', () => {
     const quoteId = await postQuote(ada, id, 800_000);
     await loginViaUi(page, customer);
     await page.goto(`/requests/${id}`);
-    await page.getByRole('button', { name: /Accept this quote/ }).click();
-    await page.getByRole('button', { name: 'Yes, accept' }).click();
+    await chooseQuote(page);
     await expect(page.getByRole('heading', { name: 'Accepted quote' })).toBeVisible();
 
     await page.getByRole('button', { name: 'Cancel this request' }).click();
@@ -127,8 +126,7 @@ test.describe('closed, cancelled and expired requests', () => {
     const page = await (await browser.newContext()).newPage();
     await loginViaUi(page, customer);
     await page.goto(`/requests/${id}`);
-    await page.getByRole('button', { name: /Accept this quote/ }).click();
-    await page.getByRole('button', { name: 'Yes, accept' }).click();
+    await chooseQuote(page);
     await expect(page.getByRole('heading', { name: 'Accepted quote' })).toBeVisible();
 
     const bolaPage = await (await browser.newContext()).newPage();
@@ -161,7 +159,7 @@ test.describe('closed, cancelled and expired requests', () => {
     await loginViaUi(page, customer);
     await page.goto(`/requests/${id}`);
     await expect(page.getByText('Expired').first()).toBeVisible();
-    await expect(page.getByRole('button', { name: /Accept this quote/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^Choose / })).toHaveCount(0);
     await expect(page.getByText('This request is no longer accepting decisions.')).toBeVisible();
     const selected = await apiThroughWeb(
       page,

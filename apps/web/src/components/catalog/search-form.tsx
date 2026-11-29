@@ -4,12 +4,12 @@ interface SearchFormProps {
   cities: City[];
   categories: Category[];
   values?: { q?: string | undefined; city?: string | undefined; category?: string | undefined };
-  /** Hero variant is larger; compact is used above results. */
+  /** Distinguishes field ids when a page has more than one search form. */
   variant?: 'hero' | 'compact';
 }
 
 const field =
-  'h-12 w-full rounded-xl border border-ink/20 bg-surface px-4 text-base text-ink hover:border-ink focus-visible:outline-2';
+  'h-12 w-full rounded-xl border border-control bg-surface px-4 text-base text-ink hover:border-ink';
 
 /**
  * A plain GET form: it works without JavaScript, is fully keyboard/screen-reader accessible, and
@@ -27,11 +27,7 @@ export function SearchForm({
       method="get"
       role="search"
       aria-label="Find locations"
-      className={
-        variant === 'hero'
-          ? 'grid gap-3 rounded-[1.75rem] border border-line bg-surface p-3 shadow-card md:grid-cols-[1.4fr_1fr_1fr_auto]'
-          : 'grid gap-3 md:grid-cols-[1.4fr_1fr_1fr_auto]'
-      }
+      className="grid gap-3 md:grid-cols-[1.4fr_1fr_1fr_auto]"
     >
       <div>
         <label
@@ -96,7 +92,7 @@ export function SearchForm({
       <div className="flex items-end">
         <button
           type="submit"
-          className="h-12 w-full rounded-xl bg-brand-600 px-8 font-semibold text-white hover:bg-brand-700 md:w-auto"
+          className="h-12 w-full rounded-xl border border-brand-600 bg-surface px-6 font-semibold text-brand-600 hover:bg-brand-50 md:w-auto"
         >
           Search
         </button>

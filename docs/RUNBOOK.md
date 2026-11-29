@@ -176,8 +176,6 @@ administrator is locked out of their mailbox, a database operator must intervene
 | `SMTP_SECURE`             | `false`                          | `true` for implicit TLS (port 465)                                                                                                                                                           |
 | `SMTP_USER/PASS`          | _(none)_                         | Optional SMTP auth                                                                                                                                                                           |
 | `MAIL_FROM`               | `Qyou <no-reply@qyou.local>`     |                                                                                                                                                                                              |
-| `SMS_PROVIDER`            | `dev` (non-prod) / `none` (prod) | `dev` emails the "SMS" to Mailpit labelled SIMULATED; **refused in production**. `none` ⇒ phone verification answers 503 (no code created). No real provider exists yet (D-038)              |
-| `PHONE_CODE_PEPPER`       | dev-only constant                | HMAC key for phone codes; **required in production**, ≥ 32 random characters; rotating it invalidates outstanding codes (they last 10 min)                                                   |
 | `TEST_DATABASE_URL`       | local `qyou_test` (runtime role) | Used only by `test:e2e`                                                                                                                                                                      |
 | `TEST_ADMIN_DATABASE_URL` | local `qyou_test` (owner role)   | Used by `db:deploy:test` and e2e setup (truncation, DB-level assertions)                                                                                                                     |
 
@@ -197,21 +195,16 @@ rate limits are PostgreSQL-backed and safe across instances (D-017); SMTP must b
 Roles: only an **administrator** (verified email) can review. Nobody can review their own application.
 
 1. Applicant registers, verifies email, opens `/assistant`, starts an application, completes the profile,
-   offered tasks, preferred times and private details (legal name, mobile), verifies the mobile
-   with the code, and submits.
-2. **Local SMS:** with `SMS_PROVIDER=dev` the code is emailed to Mailpit (http://localhost:8052) with a
-   "SIMULATED — no SMS was sent" banner. In production there is no delivery path until a provider is approved
-   (D-038): the endpoints return 503 and applicants cannot complete phone verification — plan for that
-   before opening applications.
-3. Admin opens `/admin/assistants`, opens the application (this read is audited), performs the identity check
+   offered tasks, preferred times and the private legal name, and submits. No phone number is asked for (D-057).
+2. Admin opens `/admin/assistants`, opens the application (this read is audited), performs the identity check
    **outside Qyou** under your documented procedure, then records only the outcome (Passed / Failed /
    Inconclusive) and an opaque reference. Never paste ID numbers, photos or documents; digit runs of 9+ are
    rejected as a tripwire, not a guarantee.
-4. Admin decides (reason of 10+ characters, shown to the applicant): request changes, reject, or approve.
-   Approval is refused with a list of blockers unless email + phone are verified, the latest identity outcome is
+3. Admin decides (reason of 10+ characters, shown to the applicant): request changes, reject, or approve.
+   Approval is refused with a list of blockers unless the email is verified, the latest identity outcome is
    Passed, and the profile is complete. Approval grants the `ASSISTANT` role in the same transaction; suspension
    or rejection removes it and hides the public profile immediately (≤ 60 s cache).
-5. Evidence: audit rows `admin.assistant.*`, `admin.role_changed`, `assistant.*` in `audit_logs`.
+4. Evidence: audit rows `admin.assistant.*`, `admin.role_changed`, `assistant.*` in `audit_logs`.
 
 Local reset of assistant test data (owner role; audit rows are append-only, so triggers must be disabled — dev only):
 `ALTER TABLE audit_logs DISABLE TRIGGER USER; DELETE FROM … ; ALTER TABLE audit_logs ENABLE TRIGGER USER;`
@@ -221,7 +214,7 @@ Never do this against any shared or production database.
 
 No new environment variables. To exercise the journey locally you need: the reference seed (`pnpm db:seed`), an
 administrator (see Administrator bootstrap), at least one **approved** assistant (see the assistant review workflow
-above: apply → verify phone via the simulated code in Mailpit → admin records a Passed identity outcome → admin
+above: apply → submit → admin records a Passed identity outcome → admin
 approves), and a separate verified customer account (a customer cannot be the assistant). Then:
 
 1. Customer: `/assistants` (filter) → profile → **Post a request**, or `/requests/new`.
@@ -270,11 +263,12 @@ apps/e2e/test-results/<test>/trace.zip` (screenshots and an `error-context.md` s
   local host and a database ending in `_test`** (defaults match `docker-compose.yml` on port 5452, or `QYOU_DB_PORT`),
   checks the marketplace tables exist, empties every application table, removes the Next data cache, and seeds one shared
   catalog (City A/B, one category, three tasks, one venue). Each spec creates its own users through the real API (email
-  marked verified in the database), onboards assistants through the real review workflow (phone ownership set in the
-  database: no SMS), and signs in through the real login form. Teardown empties the database again. Nothing depends on a
+  marked verified in the database), onboards assistants through the real review workflow, and signs in through the real login form. Teardown empties the database again. Nothing depends on a
   personal account, Mailpit, SMS or any external service. It shares `qyou_test` with `pnpm test:e2e`, so do not run both at once.
 - CI: the `browser` job in `.github/workflows/ci.yml` does the same on a Postgres service. **It has not been executed on
   GitHub** (D-032): treat it as configuration until a real run is green.
+- Accessibility and layout: `tests/zz-accessibility.spec.ts` (keep it last: it fills the 60 s public list cache). A
+  failure lists page, rule and element. The first `pnpm e2e:build` needs network access to download the two fonts.
 - Limits: Chromium only; layout is asserted by measurement (no horizontal overflow, controls inside a 375px screen), not
   by pixel comparison; the server clock can't be faked from a browser, so expired requests are inserted already expired.
 
@@ -360,17 +354,13 @@ run URL in PROGRESS only after a run actually succeeds.
   `REJECTED→PENDING_REVIEW`, `ARCHIVED→APPROVED` are allowed.
 - **Home page shows "We couldn't load the categories"** — the web app can't reach the API (`API_BASE_URL`) or the
   API/DB is down; run `pnpm db:seed` if the API is up but categories are empty.
-- **Phone code request returns 503 "unavailable"** — `SMS_PROVIDER=none` (production default). Use `dev` locally;
-  production needs an approved provider (D-038).
-- **API refuses to start: `SMS_PROVIDER=dev … not allowed in production` / `PHONE_CODE_PEPPER is required`** — set
-  `SMS_PROVIDER=none` (or the future provider) and a random ≥ 32-character pepper.
-- **Approve returns 409 with blockers** — read the listed requirements (phone, identity outcome, completeness);
+- **Approve returns 409 with blockers** — read the listed requirements (email, identity outcome, completeness);
   there is no override by design.
 - **Applicant cannot edit their application** — it is locked while submitted/under review/rejected/suspended; after
   approval only non-identity fields are editable (D-042).
 - **403 "You cannot review your own application"** — another administrator must review it.
 - **Posting a request returns 400 on `description`/`constraints`** — it contains an email address, a link or a run of
-  nine or more digits (phone/ID-like). Remove it; this is intentional.
+  nine or more digits (phone-number or ID-like). Remove it; this is intentional.
 - **Posting returns 400 on `taskId`** — the task is inactive, not delegable, or prohibited at the chosen venue;
   tasks that need authorization also need `confirmsAuthorization: true`.
 - **409 "You already have 10 active requests"** — cancel one first (expired requests do not count).
