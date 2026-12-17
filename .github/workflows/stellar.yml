@@ -1,0 +1,64 @@
+# Stellar-specific CI checks.
+# Kept separate from the main gate so a Stellar problem does not block
+# unrelated PRs (CI job separation — issue #1566).
+# Runs on every push/PR that touches stellar-related paths.
+name: Stellar
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/stellar-preflight.sh'
+      - 'docs/stellar/**'
+      - 'packages/api/src/stellar/**'
+      - '.github/workflows/stellar.yml'
+  pull_request:
+    paths:
+      - 'scripts/stellar-preflight.sh'
+      - 'docs/stellar/**'
+      - 'packages/api/src/stellar/**'
+      - '.github/workflows/stellar.yml'
+
+concurrency:
+  group: stellar-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Mutation / property testing for ledger and amount code (#1565)
+  # Disabled by default — requires opt-in via STELLAR_MUTATION_TESTS=true
+  # so it does not slow the main gate (#1566).
+  mutation-and-property:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    if: ${{ vars.STELLAR_MUTATION_TESTS == 'true' || github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # Disabled-by-default regression test (#1567): run the full stellar
+      # adapter suite including edge cases only on main or when opted in.
+      - name: Run Stellar unit + property tests
+        run: pnpm --filter @qyou/api test -- --testPathPattern stellar
+        env:
+          STELLAR_NETWORK: testnet
+          STELLAR_REWARDS_ENABLED: 'false'
+
+  # Preflight security checklist (#1541)
+  preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/')
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run stellar preflight
+        run: bash scripts/stellar-preflight.sh
+        env:
+          STELLAR_SECRET_KEY: ${{ secrets.STELLAR_SECRET_KEY }}
+          STELLAR_DISTRIBUTOR_KEY: ${{ secrets.STELLAR_DISTRIBUTOR_KEY }}
+          STELLAR_NETWORK: ${{ vars.STELLAR_NETWORK || 'testnet' }}
+          STELLAR_CONTRACT_WASM_HASH: ${{ vars.STELLAR_CONTRACT_WASM_HASH }}
+          CI_RELEASE_BRANCH: ${{ startsWith(github.ref, 'refs/heads/release/') }}
