@@ -10,11 +10,11 @@ bytes (`rewards/receipt.ts`). A format change gets a new `v`.
 
 ## Anchoring (#1524)
 
-| Method                  | Per 1,000 receipts          | Notes                              |
-| ----------------------- | --------------------------- | ---------------------------------- |
-| memo, one tx each       | 1,000 tx, about 0.01 XLM    | exposes volume and timing          |
-| `manageData`, one each  | plus about 500 XLM reserved | reserve returns on delete          |
-| Merkle root, one per day| about 30 tx per month       | chosen; needs a stored proof       |
+| Method                   | Per 1,000 receipts          | Notes                        |
+| ------------------------ | --------------------------- | ---------------------------- |
+| memo, one tx each        | 1,000 tx, about 0.01 XLM    | exposes volume and timing    |
+| `manageData`, one each   | plus about 500 XLM reserved | reserve returns on delete    |
+| Merkle root, one per day | about 30 tx per month       | chosen; needs a stored proof |
 
 `rewards/merkle.ts` builds the root. Submitting it with `manageData` or a memo needs the SDK
 package (#1480) and has not been tried on testnet.
