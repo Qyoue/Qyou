@@ -753,8 +753,12 @@ are an operational, reconciled process.
 
 No dependency from auth, bookings, payments or queues. If added, it lives in its own module behind
 an interface (e.g. `RewardsPort`) fed by domain events, and the product runs with it disabled.
-The earlier Stellar/Soroban implementation was removed from the working tree (still in git
-history) as part of the rebuild.
+The earlier Stellar/Soroban prototype was removed from the working tree during the rebuild
+(still in git history). The current state: contract design is complete (see
+`docs/stellar/CONTRACT.md`), the backend adapter interface (`RewardsPort`) is defined, and
+implementation is deferred until the product milestone is reached. The rewards module is
+isolated behind a feature flag (`STELLAR_REWARDS_ENABLED=false`) and has no runtime
+dependency from auth, bookings, payments or queues.
 
 ## Testing strategy
 

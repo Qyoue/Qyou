@@ -1,0 +1,4 @@
+# This file is updated by CI on every contract build.
+# Format: sha256:<hex>  reward_pool.wasm
+# Placeholder — replace with actual hash after first reproducible build.
+sha256:0000000000000000000000000000000000000000000000000000000000000000  reward_pool.wasm
