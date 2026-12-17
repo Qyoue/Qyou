@@ -6,11 +6,11 @@ Covers #1533 to #1536. There is no rewards admin API yet.
 
 New permissions, checked by the existing role guards and each writing an audit row:
 
-| Permission                | Actions                       |
-| ------------------------- | ----------------------------- |
-| `rewards.rules.write`     | create, edit, disable a rule  |
-| `rewards.killswitch.write`| pause and resume settlement   |
-| `rewards.settlement.requeue` | requeue a failed settlement |
+| Permission                   | Actions                      |
+| ---------------------------- | ---------------------------- |
+| `rewards.rules.write`        | create, edit, disable a rule |
+| `rewards.killswitch.write`   | pause and resume settlement  |
+| `rewards.settlement.requeue` | requeue a failed settlement  |
 
 `rewards/permissions.ts` lists them. None is granted by default.
 
