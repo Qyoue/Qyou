@@ -372,3 +372,13 @@ run URL in PROGRESS only after a run actually succeeds.
 - **Customer sees "can't accept" on a quote** — that assistant is no longer eligible (e.g. suspended); choose another
   quote.
 - **409 "A quote has already been accepted"** — selection is single-winner; a concurrent second attempt gets this.
+
+## Stellar rewards (ops)
+
+See `docs/stellar/OPS.md` for the full runbook.  Quick reference:
+
+- **Rewards stuck in `submitted`** → follow the checklist in `OPS.md § Runbook`.
+- **Distributor balance alert** → top up via Stellar Laboratory or CLI; the
+  kill switch auto-activates at the critical threshold.
+- **Reconciliation mismatch** → review `reconciliation_issues` table;
+  use `/admin/stellar/stats` for a live count.
