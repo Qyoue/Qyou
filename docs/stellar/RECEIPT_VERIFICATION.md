@@ -33,11 +33,11 @@ Reviewer: ______ Date: ______
 Base fee 100 stroops (0.00001 XLM) per operation; base reserve 0.5 XLM. Fees rise under
 network load, so these are floors.
 
-| Method                  | Transactions | Fees (XLM) | Reserve locked (XLM) |
-| ----------------------- | ------------ | ---------- | -------------------- |
-| memo per booking        | 1,000        | 0.01       | 0                    |
-| `manageData` per booking| 1,000        | 0.01       | 500                  |
-| daily Merkle root       | about 30     | 0.0003     | 0.5 if reused entry  |
+| Method                   | Transactions | Fees (XLM) | Reserve locked (XLM) |
+| ------------------------ | ------------ | ---------- | -------------------- |
+| memo per booking         | 1,000        | 0.01       | 0                    |
+| `manageData` per booking | 1,000        | 0.01       | 500                  |
+| daily Merkle root        | about 30     | 0.0003     | 0.5 if reused entry  |
 
 The daily root assumes 1,000 bookings a month.
 
