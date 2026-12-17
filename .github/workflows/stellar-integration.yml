@@ -1,0 +1,70 @@
+# Stellar integration tests against a local Quickstart node.
+# Separate workflow so Quickstart startup time does not add to every PR.
+name: Stellar Integration
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'packages/api/src/stellar/**'
+      - '.github/workflows/stellar-integration.yml'
+  pull_request:
+    paths:
+      - 'packages/api/src/stellar/**'
+
+concurrency:
+  group: stellar-integration-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      stellar-quickstart:
+        image: stellar/quickstart:latest
+        ports:
+          - 8000:8000
+        env:
+          NETWORK: standalone
+          ENABLE_HORIZON: "true"
+        options: >-
+          --health-cmd "curl -sf http://localhost:8000/health"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 12
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: qyou
+          POSTGRES_PASSWORD: qyou_ci_password
+          POSTGRES_DB: qyou_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U qyou -d qyou_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://qyou_runtime:qyou_runtime_dev_password@localhost:5432/qyou_test?schema=public
+      TEST_DATABASE_URL: postgresql://qyou_runtime:qyou_runtime_dev_password@localhost:5432/qyou_test?schema=public
+      TEST_ADMIN_DATABASE_URL: postgresql://qyou:qyou_ci_password@localhost:5432/qyou_test?schema=public
+      STELLAR_NETWORK: standalone
+      STELLAR_HORIZON_URL: http://localhost:8000
+      STELLAR_REWARDS_ENABLED: 'true'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Create database roles
+        run: psql "postgresql://qyou:qyou_ci_password@localhost:5432/postgres" -v ON_ERROR_STOP=1 -f docker/dev-db-roles.sql
+      - run: pnpm db:deploy:test
+      - name: Run Stellar integration tests
+        run: pnpm --filter @qyou/api test -- --testPathPattern stellar/integration
+      - name: Run Stellar concurrency tests
+        run: pnpm --filter @qyou/api test -- --testPathPattern stellar/concurrency
