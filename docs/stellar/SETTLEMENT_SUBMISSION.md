@@ -28,10 +28,10 @@ that shape explicit and scrubs the secret from errors thrown while signing.
 The hash is known before submission, so store it first. After an ambiguous result
 (`rewards/retry-decision.ts`):
 
-| Lookup by hash             | Action                                        |
-| -------------------------- | --------------------------------------------- |
-| found, successful          | mark confirmed, never resubmit                |
-| found, failed              | rebuild with a new sequence                   |
-| not found, timebounds open | resubmit the **same** envelope                |
-| not found, timebounds over | safe to rebuild: the old one can never apply  |
-| lookup itself failed       | wait                                          |
+| Lookup by hash             | Action                                       |
+| -------------------------- | -------------------------------------------- |
+| found, successful          | mark confirmed, never resubmit               |
+| found, failed              | rebuild with a new sequence                  |
+| not found, timebounds open | resubmit the **same** envelope               |
+| not found, timebounds over | safe to rebuild: the old one can never apply |
+| lookup itself failed       | wait                                         |
