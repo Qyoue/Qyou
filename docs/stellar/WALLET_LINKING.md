@@ -7,13 +7,13 @@ link model and challenge endpoints (#1494 to #1497). The wallet is always option
 
 `GET /wallet/status`, session-authenticated, returns only the caller's own wallet.
 
-| Field       | Type                                | Notes                                  |
-| ----------- | ----------------------------------- | -------------------------------------- |
-| `linked`    | boolean                             |                                        |
-| `publicKey` | `G...` or null                      | never a secret key                     |
-| `funded`    | boolean or null                     | null when Horizon cannot be reached    |
-| `trustline` | `present`, `missing` or `unknown`   |                                        |
-| `balances`  | list of `{ asset, amount: string }` | decimal strings, seven places          |
+| Field       | Type                                | Notes                               |
+| ----------- | ----------------------------------- | ----------------------------------- |
+| `linked`    | boolean                             |                                     |
+| `publicKey` | `G...` or null                      | never a secret key                  |
+| `funded`    | boolean or null                     | null when Horizon cannot be reached |
+| `trustline` | `present`, `missing` or `unknown`   |                                     |
+| `balances`  | list of `{ asset, amount: string }` | decimal strings, seven places       |
 
 The response is a zod schema in the API, following `apps/api/src/common/zod`. A Horizon failure
 is reported as unknown, never as missing.
