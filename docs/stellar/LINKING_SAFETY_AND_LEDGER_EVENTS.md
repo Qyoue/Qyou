@@ -21,12 +21,12 @@ A test in `apps/e2e` against local Quickstart (#1492):
 
 ## Retention and erasure (#1507)
 
-| Data                  | Kept                      | On account deletion                       |
-| --------------------- | ------------------------- | ----------------------------------------- |
-| Wallet link           | while linked              | deleted                                   |
-| Link and unlink audit | 12 months                 | user id replaced by a tombstone           |
-| Reward ledger         | as required for accounts  | kept, without a link to the person        |
-| On-chain transactions | permanent                 | **cannot be erased**                      |
+| Data                  | Kept                     | On account deletion                |
+| --------------------- | ------------------------ | ---------------------------------- |
+| Wallet link           | while linked             | deleted                            |
+| Link and unlink audit | 12 months                | user id replaced by a tombstone    |
+| Reward ledger         | as required for accounts | kept, without a link to the person |
+| On-chain transactions | permanent                | **cannot be erased**               |
 
 The permanence of on-chain history is shown before the first link.
 
